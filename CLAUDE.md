@@ -31,13 +31,26 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
   Set them by bridging the pads (middle to H or L), or on the top-edge holes: 1, 2, 4 to G and
   3 to A3V3 (the unlabelled hole after 4). Not both ways at once unless they agree.
 - DAC top-edge holes, front view left to right: FLT, DEMP, XSMT, FMT, A3V3, AGND, ROUT, AGND, LOUT.
-- ESP32 board jumpers (seen on the user's own board, ESP32-S3-4 to 7.jpg): "IN-OUT" on the front, next
-  to pins 11/12, is open. On this type of clone that normally means the 5V pin (printed "5Vin") is an input only (there
-  is a diode in the way), so it won't feed the DAC from USB. Measure the 5V pin on USB power; if it is
-  well under 5V, bridge IN-OUT. "USB-OTG" on the back is also open: leave it (only for USB host use).
+- ESP32 board jumpers (user's own board, ESP32-S3-4 to 7.jpg; meanings from the YD-ESP32-S3 guide in
+  `docs/`, a very similar board): "IN-OUT" on the front, next to pins 11/12, is open = 5Vin is an
+  input only. Bridge it to get 5V out for the DAC and SD board, then don't feed 5V in. Measure 5Vin on
+  USB before and after. "USB-OTG" on the back is open: leave it.
+- RGB LED (GPIO 48): the guide says to bridge "RGB" pads; the user's board seems to have a 0 ohm link
+  fitted there instead, so it should just work. A blink test (`docs/Example LED.txt`) is a good first flash.
 - All the signals used (4, 5, 6, 10-13) are on the same side of the board as 3V3 and 5V. That
   row ends 13, 14, 5Vin, GND at the USB end.
-- COM USB socket (the one on the TX/RX side) for flashing and serial.
+- COM USB socket (the one on the TX/RX side) for flashing and serial. CH343P chip, may need the WCH
+  driver. ESP32-S3-N16-R8-015.jpg labels the two sockets the other way round: go by the print on the board.
+  If it isn't detected: hold BOOT, tap RST, release BOOT.
+
+## Build and first flash (2026-12-16)
+- PlatformIO, ESP-IDF 5.2.1 (espressif32@6.6.0, same as TouchDuino): `pio run`, then
+  `pio run -t upload --upload-port COM12` (CH343; the port number can change). Tell the user first.
+  Run pio from PowerShell.
+- `src/main.c` is a board test: blinks the RGB LED and prints cores, flash and PSRAM.
+- The flash chip is an XMC with ID 20 70 18, which IDF 5.2.1's bootloader doesn't know: it rebooted
+  for ever with "XMC flash startup fail". `tools/xmc_flash_fix.py` builds a patched copy of
+  bootloader_flash.c for this project only. Check if it is still needed when updating the platform.
 
 ## Plan
 - [ ] Test tone through the DAC (tell the user before flashing)

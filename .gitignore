@@ -1,0 +1,8 @@
+.pio/
+__pycache__/
+build/
+# VGM files are copyrighted game music: kept locally, never pushed
+vgm/
+# Photos straight from a phone can hold the location they were taken at.
+# Cleaned and cropped copies for the README go in docs/
+images/

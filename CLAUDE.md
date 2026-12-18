@@ -68,7 +68,8 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
       core 0, both fed every write; halves summed, YM3012 rounding on the total): ~67% per core.
       DAC at the YM2151's own rate (clock / 64 = 62500 Hz), no resampling.
       Output: 16 kHz 2-pole low-pass by default (user's pick on After Burner: "more bassy"); BOOT
-      button steps off (LED green) / 16 kHz (yellow) / 10 kHz (orange). Level: automatic, up to x4, dropping at once
+      button: tap steps off (LED green) / 16 kHz (yellow) / 10 kHz (orange); hold ~1 s skips to
+      the next tune (2026-12-18). DAC auto-clears (silence) between tunes. Level: automatic, up to x4, dropping at once
       if a sample would pass 20000 (Ken stays x4; After Burner, raw peak ~17000, drops to ~1.1).
       Fixed x4 made After Burner clip ("bad wind"); x2 still distorted on the user's sound bar
       though only a few samples clipped: full scale (2 V) seems too hot for its input.
@@ -82,6 +83,7 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
       with the second YM2151 half at clock / 128 = 31250 Hz, exactly half the YM2151 rate, and is
       interpolated up. Sample ROM (After Burner: 512 KB) in PSRAM. Mixed at 1.3x the YM2151 (1.0
       was a tiny bit quiet; VGMPlay uses 1.5). Load: core 1 ~58%, core 0 ~37%.
+      Final Take Off (After Burner II, same board) also plays well; core 0 ~62% (more PCM channels).
 - [ ] Spectrum as the controller. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
       GAL for decoding; not the cheap MOSFET level shifters.
 

@@ -2,7 +2,8 @@
 
 `vgmrender.cpp` renders a tune's YM2151 part on the PC with the same ymfm code and timing as the
 firmware. It checks that the firmware's two-core split gives exactly the same samples as one chip,
-prints each channel's peak level and writes a WAV to listen to.
+prints each channel's peak level and writes a WAV to listen to. SegaPCM (`src/segapcm.h`) is mixed
+in when the tune has it.
 
 The Visual Studio on the user's PC has no C++ headers or Windows SDK, so it is built with Zig
 (a self-contained C/C++ compiler: `pip install --target <folder> ziglang`, nothing installed

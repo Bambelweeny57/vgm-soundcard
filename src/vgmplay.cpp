@@ -2,17 +2,22 @@
 // The DAC runs at the YM2151's own sample rate (clock / 64 = 62500 Hz at 4 MHz), so no resampling.
 // One ymfm YM2151 is too slow for one core (about 117%), so two copies run, one per core, both fed every
 // register write: core 1 makes channels 0-3 and core 0 channels 4-7. The halves are added and the
-// YM3012 DAC rounding applied to the total, as on the real chip. SegaPCM writes are skipped for now.
+// YM3012 DAC rounding applied to the total, as on the real chip. SegaPCM (src/segapcm.h) runs on core 0
+// with the second half, at half the YM2151's rate (clock / 128), and is mixed in with interpolation.
 #include <cstdio>
 #include <cmath>
+#include <cassert>
 #include <cstdlib>
+#include <new>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "driver/gpio.h"
 #include "driver/i2s_std.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "ymfm_opm.h"
+#include "segapcm.h"
 extern "C" {
 #include "board.h"
 }
@@ -78,6 +83,7 @@ static int filter_sel = 1; // 16 kHz: the user preferred it on After Burner (202
 // whenever a sample would go over TARGET. Raw peaks: Ken ~5000, After Burner (YM only) ~17000.
 // Near full scale (2 V from the PCM5102) the user's sound bar distorted, so TARGET leaves headroom.
 #define MAX_GAIN 4.0f
+#define PCM_SCALE 1.3f // SegaPCM against the YM2151: 1.0 was a tiny bit quiet by ear (VGMPlay uses 1.5)
 #define TARGET 20000.0f
 
 struct biquad {
@@ -130,7 +136,8 @@ struct vgm_state {
 };
 
 // Runs commands until the next wait. Returns false at the end of the tune (or on an error).
-static bool vgm_step(vgm_state &v, ymfm::ym2151 &opm)
+// SegaPCM writes and ROM go to `pcm`, or are skipped if it is NULL.
+static bool vgm_step(vgm_state &v, ymfm::ym2151 &opm, segapcm *pcm)
 {
     const uint8_t *vgm = v.vgm;
     uint32_t &p = v.p;
@@ -158,12 +165,19 @@ static bool vgm_step(vgm_state &v, ymfm::ym2151 &opm)
                 return false;
             p = v.loop_at;
         } else if (c == 0x67) { // data block
-            p += 7 + u32(vgm + p + 3);
+            uint32_t len = u32(vgm + p + 3) & 0x7fffffff;
+            if (pcm && vgm[p + 2] == 0x80 && !pcm->load_block(vgm + p + 7, len))
+                printf("SegaPCM: no room for the sample ROM\n");
+            p += 7 + len;
+        } else if (c == 0xc0) { // SegaPCM write
+            if (pcm)
+                pcm->write(vgm[p + 1] | vgm[p + 2] << 8, vgm[p + 3]);
+            p += 4;
         } else if (c >= 0x30 && c <= 0x3f) {
             p += 2;
         } else if ((c >= 0x40 && c <= 0x4e) || (c >= 0x50 && c <= 0x5f) || (c >= 0xa0 && c <= 0xbf)) {
             p += 3;
-        } else if (c >= 0xc0 && c <= 0xdf) { // includes SegaPCM (0xC0): skipped for now
+        } else if (c >= 0xc1 && c <= 0xdf) {
             p += 4;
         } else if (c >= 0xe0) {
             p += 5;
@@ -185,9 +199,16 @@ struct half_player {
     bool playing;
     int64_t busy;
     int32_t out[2 * FRAMES];
+    segapcm *pcm;               // only on one half
+    int32_t pcm_out[2 * FRAMES]; // SegaPCM, at the YM2151's rate
+    int32_t pcm_prev[2], pcm_cur[2];
 
-    void start(const uint8_t *vgm, size_t size, int loops, uint32_t mask)
+    void start(const uint8_t *vgm, size_t size, int loops, uint32_t mask, segapcm *pcm_chip)
     {
+        pcm = pcm_chip;
+        pcm_prev[0] = pcm_prev[1] = pcm_cur[0] = pcm_cur[1] = 0;
+        if (pcm)
+            pcm->reset(u32(vgm + 8) >= 0x151 ? u32(vgm + 0x3c) : 0);
         uint32_t ver = u32(vgm + 8);
         v = {};
         v.vgm = vgm;
@@ -201,7 +222,7 @@ struct half_player {
         frac = 0;
         chanmask = mask;
         busy = 0;
-        playing = vgm_step(v, opm);
+        playing = vgm_step(v, opm, pcm);
     }
 
     void render()
@@ -215,10 +236,22 @@ struct half_player {
                 o.clear();
             out[2 * i] = o.data[0];
             out[2 * i + 1] = o.data[1];
+            if (pcm) { // one SegaPCM sample per two YM2151 samples: interpolate between them
+                if (!(i & 1)) {
+                    pcm_prev[0] = pcm_cur[0], pcm_prev[1] = pcm_cur[1];
+                    pcm_cur[0] = pcm_cur[1] = 0;
+                    pcm->sample(pcm_cur[0], pcm_cur[1]);
+                    pcm_out[2 * i] = pcm_prev[0];
+                    pcm_out[2 * i + 1] = pcm_prev[1];
+                } else {
+                    pcm_out[2 * i] = (pcm_prev[0] + pcm_cur[0]) / 2;
+                    pcm_out[2 * i + 1] = (pcm_prev[1] + pcm_cur[1]) / 2;
+                }
+            }
             // one output sample is 44100 / rate VGM ticks
             for (frac += 44100; playing && frac >= rate; frac -= rate) {
                 v.wait--;
-                playing = vgm_step(v, opm);
+                playing = vgm_step(v, opm, pcm);
             }
         }
         busy += esp_timer_get_time() - t0;
@@ -226,6 +259,15 @@ struct half_player {
 };
 
 static half_player *halves[2];
+static segapcm *pcm_chip;
+
+// In internal RAM: malloc would put anything over 16 KB in the (slower) PSRAM.
+static half_player *new_half()
+{
+    void *mem = heap_caps_malloc(sizeof(half_player), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    assert(mem);
+    return new (mem) half_player;
+}
 static SemaphoreHandle_t go, done;
 
 // Core 0: renders the second half whenever core 1 asks.
@@ -246,15 +288,19 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
         return false;
     }
     if (!halves[0]) {
-        halves[0] = new half_player;
-        halves[1] = new half_player;
+        halves[0] = new_half();
+        halves[1] = new_half();
+        pcm_chip = new segapcm;
+        pcm_chip->alloc = [](size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); };
+        printf("Player halves %u bytes each\n", (unsigned)sizeof(half_player));
         go = xSemaphoreCreateBinary();
         done = xSemaphoreCreateBinary();
         xTaskCreatePinnedToCore(helper_task, "opm1", 4096, NULL, 10, NULL, 0);
     }
     half_player &a = *halves[0], &b = *halves[1];
-    a.start(vgm, size, loops, 0x0f); // channels 0-3
-    b.start(vgm, size, loops, 0xf0); // channels 4-7
+    bool has_pcm = u32(vgm + 8) >= 0x151 && u32(vgm + 0x38);
+    a.start(vgm, size, loops, 0x0f, NULL);                        // channels 0-3
+    b.start(vgm, size, loops, 0xf0, has_pcm ? pcm_chip : NULL); // channels 4-7, and SegaPCM
     uint32_t rate = a.rate;
     i2s_start(rate);
     printf("YM2151 at %lu Hz, output %lu Hz, on both cores\n", (unsigned long)clock, (unsigned long)rate);
@@ -278,7 +324,11 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
             o.data[1] = a.out[2 * i + 1] + b.out[2 * i + 1];
             o.roundtrip_fp(); // the YM3012 DAC's 10.3 floating point
             for (int ch = 0; ch < 2; ch++) {
-                float x = lp.run(ch, o.data[ch]), ax = fabsf(x);
+                float x = o.data[ch];
+                if (has_pcm)
+                    x += b.pcm_out[2 * i + ch] * PCM_SCALE;
+                x = lp.run(ch, x);
+                float ax = fabsf(x);
                 if (ax * gain > TARGET)
                     gain = TARGET / ax;
                 int32_t v = lrintf(x * gain), mag = v < 0 ? -v : v;
@@ -310,5 +360,7 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
             report = now;
         }
     }
+    if (has_pcm)
+        pcm_chip->reset(0); // frees the sample ROM
     return a.v.ok && b.v.ok;
 }

@@ -1,4 +1,4 @@
-// SD card test: mount the card, list it, and unpack and describe every .vgm / .vgz file.
+// Mounts the SD card, describes every .vgm / .vgz file and plays them through the YM2151 emulation.
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +34,13 @@ static bool sd_mount(void)
     slot.host_id = SPI2_HOST;
     esp_vfs_fat_sdmmc_mount_config_t cfg = { .format_if_mount_failed = false, .max_files = 4 };
     sdmmc_card_t *card;
-    esp_err_t err = esp_vfs_fat_sdspi_mount(MOUNT, &host, &slot, &cfg, &card);
+    // After a reset the card can still be part-way through a command: try a few times.
+    esp_err_t err = ESP_FAIL;
+    for (int tries = 0; tries < 3 && err != ESP_OK; tries++) {
+        if (tries)
+            vTaskDelay(pdMS_TO_TICKS(200));
+        err = esp_vfs_fat_sdspi_mount(MOUNT, &host, &slot, &cfg, &card);
+    }
     if (err != ESP_OK) {
         printf("SD card: mount failed (%s)\n", esp_err_to_name(err));
         return false;
@@ -64,14 +70,15 @@ static void print_gd3(const uint8_t *vgm, size_t size)
     }
 }
 
-static void describe(const char *path)
+// Prints what is in a VGM file. Returns true if it uses SegaPCM.
+static bool describe(const char *path)
 {
     int64_t t = esp_timer_get_time();
     size_t size;
     uint8_t *vgm = vgm_load(path, &size);
     if (!vgm) {
         printf("%s: not a VGM file, or damaged\n", path);
-        return;
+        return false;
     }
     printf("%s: %u bytes unpacked in %lld ms\n", path, (unsigned)size, (esp_timer_get_time() - t) / 1000);
     uint32_t ver = u32(vgm + 8), samples = u32(vgm + 0x18), loop = u32(vgm + 0x20);
@@ -88,7 +95,31 @@ static void describe(const char *path)
         if (chips[i].at + 4 <= data && u32(vgm + chips[i].at))
             printf("  %-7s %lu Hz\n", chips[i].name, (unsigned long)(u32(vgm + chips[i].at) & 0x3fffffff));
     print_gd3(vgm, size);
+    bool pcm = 0x38 + 4 <= data && u32(vgm + 0x38);
     free(vgm);
+    return pcm;
+}
+
+#define MAX_FILES 32
+static char *names[MAX_FILES];
+static bool has_pcm[MAX_FILES];
+
+static void play_task(void *arg)
+{
+    int count = (int)(intptr_t)arg;
+    for (;;)
+        for (int pass = 0; pass < 2; pass++) // YM2151-only tunes first, then those with SegaPCM
+            for (int i = 0; i < count; i++) {
+                if (has_pcm[i] != pass)
+                    continue;
+                size_t size;
+                uint8_t *vgm = vgm_load(names[i], &size);
+                if (!vgm)
+                    continue;
+                printf("\nNow playing %s\n", names[i]);
+                vgm_play(vgm, size, 1);
+                free(vgm);
+            }
 }
 
 void app_main(void)
@@ -96,7 +127,7 @@ void app_main(void)
     led_init();
     led_set(0, 0, 40); // blue: working
     vTaskDelay(pdMS_TO_TICKS(500)); // let the serial monitor catch up
-    printf("VGM sound card: SD card test\n");
+    printf("VGM sound card\n");
     if (!sd_mount()) {
         led_set(40, 0, 0); // red: failed
         return;
@@ -104,18 +135,21 @@ void app_main(void)
     DIR *dir = opendir(MOUNT);
     struct dirent *e;
     int found = 0;
-    while (dir && (e = readdir(dir))) {
-        printf("File: %s\n", e->d_name);
+    while (dir && (e = readdir(dir)) && found < MAX_FILES) {
         const char *dot = strrchr(e->d_name, '.');
         if (dot && (!strcasecmp(dot, ".vgm") || !strcasecmp(dot, ".vgz"))) {
             char path[300];
             snprintf(path, sizeof path, MOUNT "/%s", e->d_name);
-            describe(path);
-            found++;
+            has_pcm[found] = describe(path);
+            names[found++] = strdup(path);
         }
     }
     if (dir)
         closedir(dir);
-    printf("Done: %d VGM files\n", found);
-    led_set(0, found ? 40 : 0, found ? 0 : 40); // green: found some, blue: none
+    printf("%d VGM files\n", found);
+    if (!found) {
+        led_set(40, 0, 40); // purple: no tunes
+        return;
+    }
+    xTaskCreatePinnedToCore(play_task, "play", 8192, (void *)(intptr_t)found, 10, NULL, 1);
 }

@@ -62,7 +62,16 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
 - [x] Read a VGM file from SD 2026-12-18: SPI at 20 MHz, long file names on, .vgz unpacked in PSRAM
       with the ROM's miniz (After Burner 495 KB in 262 ms). Card: 4 GB FAT32 labelled VGM.
       IN-OUT bridged, so 5Vin is now 5V out (SD board VCC).
-- [ ] YM2151-only tune; measure the CPU load (this decides whether the idea is feasible)
+- [x] YM2151-only tune; measure the CPU load 2026-12-18: Street Fighter II (Ken) plays cleanly in
+      real time, confirmed by ear. ymfm (`components/ymfm`, BSD) needs ~117% of one core even from
+      IRAM at -O3, so `src/vgmplay.cpp` runs two copies, one per core (channels 0-3 on core 1, 4-7 on
+      core 0, both fed every write; halves summed, YM3012 rounding on the total): ~67% per core.
+      DAC at the YM2151's own rate (clock / 64 = 62500 Hz), no resampling.
+      Output: 16 kHz 2-pole low-pass by default (user's pick on After Burner: "more bassy"); BOOT
+      button steps off (LED green) / 16 kHz (yellow) / 10 kHz (orange). Gain x4: Ken peaks ~20000.
+      The user first heard it as hissy/metallic, later as clean with identical output: probably
+      the sound bar, not the code.
+      SD mount is retried 3 times: after flashing, the first attempt often fails (0x102).
 - [ ] Add SegaPCM: After Burner
 - [ ] Spectrum as the controller. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
       GAL for decoding; not the cheap MOSFET level shifters.

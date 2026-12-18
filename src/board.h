@@ -1,5 +1,6 @@
 // Pins and shared helpers for the VGM sound card (ESP32-S3 DevKitC-1 N16R8 clone).
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -21,3 +22,6 @@ void tone_start(void); // 440 Hz test tone: left, right, both
 
 // Reads a .vgm or .vgz file into PSRAM, unpacked. Returns NULL on failure; free() the result.
 uint8_t *vgm_load(const char *path, size_t *size);
+
+// Plays a VGM file's YM2151 part through the DAC, repeating its loop `loops` times. Returns false on an error.
+bool vgm_play(const uint8_t *vgm, size_t size, int loops);

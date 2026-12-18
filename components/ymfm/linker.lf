@@ -1,0 +1,5 @@
+# Run ymfm from internal RAM instead of flash: it is the hot loop of the player.
+[mapping:ymfm]
+archive: libymfm.a
+entries:
+    * (noflash)

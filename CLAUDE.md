@@ -18,7 +18,7 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
 ## Proposed wiring (not built or tested yet)
 | DAC | ESP32-S3 | | SD | ESP32-S3 |
 |---|---|---|---|---|
-| VIN | 5V | | VCC | 5V (has a regulator) |
+| VIN | 3V3 (or 5V with IN-OUT bridged) | | VCC | 5V (has a regulator; needs IN-OUT bridged) |
 | GND | GND | | GND | GND |
 | SCK | GND | | CS | GPIO 10 |
 | BCK | GPIO 4 | | MOSI | GPIO 11 |
@@ -30,6 +30,11 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
   pad on the front are open, i.e. nothing is set.
   Set them by bridging the pads (middle to H or L), or on the top-edge holes: 1, 2, 4 to G and
   3 to A3V3 (the unlabelled hole after 4). Not both ways at once unless they agree.
+- DAC power (2026-12-18): VIN goes to the board's own 3.3V regulators, so 3.3V or 5V both work.
+  Start on the ESP32's 3V3 pin (no ESP32 change needed). A3V3 on the long header is the DAC's
+  regulated 3.3V output: never feed power into it.
+- ESP32 header P1 starts 3V3, 3V3, RST, 4, 5, 6 at the antenna end, so the DAC wires are all there
+  apart from GND.
 - DAC top-edge holes, front view left to right: FLT, DEMP, XSMT, FMT, A3V3, AGND, ROUT, AGND, LOUT.
 - ESP32 board jumpers (user's own board, ESP32-S3-4 to 7.jpg; meanings from the YD-ESP32-S3 guide in
   `docs/`, a very similar board): "IN-OUT" on the front, next to pins 11/12, is open = 5Vin is an
@@ -53,7 +58,7 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
   bootloader_flash.c for this project only. Check if it is still needed when updating the platform.
 
 ## Plan
-- [ ] Test tone through the DAC (tell the user before flashing)
+- [x] Test tone through the DAC, heard on the user's sound bar 2026-12-18 (DAC on 3V3, pads set)
 - [ ] Read a VGM file from SD
 - [ ] YM2151-only tune; measure the CPU load (this decides whether the idea is feasible)
 - [ ] Add SegaPCM: After Burner

@@ -108,7 +108,7 @@ static void play_task(void *arg)
 {
     int count = (int)(intptr_t)arg;
     for (;;)
-        for (int pass = 0; pass < 2; pass++) // YM2151-only tunes first, then those with SegaPCM
+        for (int pass = 1; pass >= 0; pass--) // tunes with SegaPCM first (After Burner, for testing), then YM2151-only
             for (int i = 0; i < count; i++) {
                 if (has_pcm[i] != pass)
                     continue;

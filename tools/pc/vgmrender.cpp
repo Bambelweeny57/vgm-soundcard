@@ -3,11 +3,18 @@
 // Renders the YM2151 part with one ymfm chip (as ymfm intends) and again as the firmware does it
 // (two halves, channels 0-3 and 4-7, summed, then the YM3012 rounding), compares them, prints each
 // channel's peak level, and writes the one-chip version as a 16-bit stereo WAV at the chip's rate.
+// SegaPCM (src/segapcm.h) is mixed in at PCM_SCALE when the tune has it.
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <cstring>
 #include <vector>
 #include "ymfm_opm.h"
+#include "../../src/segapcm.h"
+
+#ifndef PCM_SCALE
+#define PCM_SCALE 1.3
+#endif
 
 static uint32_t u32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
@@ -33,12 +40,14 @@ struct player {
     opm_part opm{ h };
     uint32_t p, loop_at, wait = 0, frac = 0, rate;
     bool playing = true;
+    segapcm pcm;
     player(const std::vector<uint8_t> &v) : vgm(v)
     {
         uint32_t ver = u32(&vgm[8]);
         p = ver >= 0x150 && u32(&vgm[0x34]) ? 0x34 + u32(&vgm[0x34]) : 0x40;
         loop_at = u32(&vgm[0x1c]) ? 0x1c + u32(&vgm[0x1c]) : 0;
         opm.reset();
+        pcm.reset(u32(&vgm[0x3c]));
         rate = opm.sample_rate(u32(&vgm[0x30]) & 0x3fffffff);
         playing = step();
     }
@@ -68,7 +77,13 @@ struct player {
                     return false;
                 p = loop_at;
             } else if (c == 0x67) {
-                p += 7 + u32(&vgm[p + 3]);
+                uint32_t len = u32(&vgm[p + 3]) & 0x7fffffff;
+                if (vgm[p + 2] == 0x80)
+                    pcm.load_block(&vgm[p + 7], len);
+                p += 7 + len;
+            } else if (c == 0xc0) {
+                pcm.write(vgm[p + 1] | vgm[p + 2] << 8, vgm[p + 3]);
+                p += 4;
             } else if (c >= 0x30 && c <= 0x3f) {
                 p += 2;
             } else if ((c >= 0x40 && c <= 0x4e) || (c >= 0x50 && c <= 0x5f) || (c >= 0xa0 && c <= 0xbf)) {
@@ -118,6 +133,7 @@ int main(int argc, char **argv)
     uint64_t differ = 0;
     int32_t peak_total = 0, peak_ch[8] = {};
     uint64_t at_limit[8] = {};
+    int32_t peak_pcm = 0, peak_mix = 0, pcm_prev[2] = {}, pcm_cur[2] = {};
     for (uint32_t i = 0; i < n && one.playing; i++) {
         ymfm::ym2151::output_data o1, oa, ob, oc;
         one.opm.generate(&o1); // includes the YM3012 rounding
@@ -143,8 +159,23 @@ int main(int argc, char **argv)
             }
             chans[ch]->advance();
         }
-        wav.push_back((int16_t)o1.data[0]);
-        wav.push_back((int16_t)o1.data[1]);
+        // SegaPCM makes one sample per two YM2151 samples: interpolate between them
+        if (!(i & 1)) {
+            pcm_prev[0] = pcm_cur[0], pcm_prev[1] = pcm_cur[1];
+            pcm_cur[0] = pcm_cur[1] = 0;
+            one.pcm.sample(pcm_cur[0], pcm_cur[1]);
+        }
+        for (int s = 0; s < 2; s++) {
+            int32_t pc = (i & 1) ? (pcm_prev[s] + pcm_cur[s]) / 2 : pcm_prev[s];
+            int32_t m = pc < 0 ? -pc : pc;
+            if (m > peak_pcm)
+                peak_pcm = m;
+            double mix = o1.data[s] + pc * PCM_SCALE;
+            if (std::abs(mix) > peak_mix)
+                peak_mix = (int32_t)std::abs(mix);
+            mix = mix > 32767 ? 32767 : mix < -32768 ? -32768 : mix;
+            wav.push_back((int16_t)mix);
+        }
         one.advance();
         a.advance();
         b.advance();
@@ -176,6 +207,8 @@ int main(int argc, char **argv)
     fwrite(hdr, 1, 44, w);
     fwrite(wav.data(), 2, wav.size(), w);
     fclose(w);
+    printf("SegaPCM: ROM %u KB, peak %d; mix peak %d (PCM x%.2f)\n", one.pcm.rom_size / 1024, peak_pcm, peak_mix,
+           (double)PCM_SCALE);
     printf("wrote %s\n", argv[2]);
     return 0;
 }

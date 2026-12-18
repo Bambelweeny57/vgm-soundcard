@@ -77,7 +77,11 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
       `tools/pc/vgmrender.cpp` (PC, built with Zig) proved the two-core split bit-exact against one
       chip. Tunes with SegaPCM play first for now (testing After Burner).
       SD mount is retried 3 times: after flashing, the first attempt often fails (0x102).
-- [ ] Add SegaPCM: After Burner
+- [x] Add SegaPCM: After Burner 2026-12-18, confirmed by ear ("spot on"). `src/segapcm.h` (ours,
+      modelled on MAME's segapcm.cpp) is shared by the firmware and the PC renderer. It runs on core 0
+      with the second YM2151 half at clock / 128 = 31250 Hz, exactly half the YM2151 rate, and is
+      interpolated up. Sample ROM (After Burner: 512 KB) in PSRAM. Mixed at 1.3x the YM2151 (1.0
+      was a tiny bit quiet; VGMPlay uses 1.5). Load: core 1 ~58%, core 0 ~37%.
 - [ ] Spectrum as the controller. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
       GAL for decoding; not the cheap MOSFET level shifters.
 

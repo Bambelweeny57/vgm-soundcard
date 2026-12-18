@@ -74,7 +74,11 @@ static const struct { int hz; const char *name; uint8_t r, g, b; } filters[] = {
 };
 static int filter_sel = 1; // 16 kHz: the user preferred it on After Burner (2026-12-18)
 
-#define GAIN 4 // ymfm peaks around 5000 of 32767 (Ken): +12 dB so the amplifier needs less gain
+// Level: quiet tunes are boosted up to MAX_GAIN, but the gain drops at once (for the rest of the tune)
+// whenever a sample would go over TARGET. Raw peaks: Ken ~5000, After Burner (YM only) ~17000.
+// Near full scale (2 V from the PCM5102) the user's sound bar distorted, so TARGET leaves headroom.
+#define MAX_GAIN 4.0f
+#define TARGET 20000.0f
 
 struct biquad {
     float b0, b1, b2, a1, a2, z1[2], z2[2];
@@ -263,6 +267,7 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
     uint64_t frames = 0;
     uint32_t clipped = 0;
     int32_t peak = 0;
+    float gain = MAX_GAIN;
     while (a.playing || b.playing) {
         xSemaphoreGive(go);
         a.render();
@@ -273,7 +278,10 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
             o.data[1] = a.out[2 * i + 1] + b.out[2 * i + 1];
             o.roundtrip_fp(); // the YM3012 DAC's 10.3 floating point
             for (int ch = 0; ch < 2; ch++) {
-                int32_t v = lrintf(lp.run(ch, o.data[ch]) * GAIN), mag = v < 0 ? -v : v;
+                float x = lp.run(ch, o.data[ch]), ax = fabsf(x);
+                if (ax * gain > TARGET)
+                    gain = TARGET / ax;
+                int32_t v = lrintf(x * gain), mag = v < 0 ? -v : v;
                 if (mag > peak)
                     peak = mag;
                 if (mag > 32767)
@@ -294,9 +302,9 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
         if (now - report >= 2000000) {
             // share of each core: time spent emulating / time the samples last
             unsigned secs = frames / rate;
-            printf("Playing %u:%02u, core 1 %d%%, core 0 %d%%, peak %ld, clipped %lu, filter %s\n", secs / 60,
-                   secs % 60, (int)(a.busy * rate / 10000 / frames), (int)(b.busy * rate / 10000 / frames),
-                   (long)peak, (unsigned long)clipped, filters[filter_sel].name);
+            printf("Playing %u:%02u, core 1 %d%%, core 0 %d%%, peak %ld, clipped %lu, gain %.2f, filter %s\n",
+                   secs / 60, secs % 60, (int)(a.busy * rate / 10000 / frames), (int)(b.busy * rate / 10000 / frames),
+                   (long)peak, (unsigned long)clipped, gain, filters[filter_sel].name);
             peak = 0;
             clipped = 0;
             report = now;

@@ -68,9 +68,14 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
       core 0, both fed every write; halves summed, YM3012 rounding on the total): ~67% per core.
       DAC at the YM2151's own rate (clock / 64 = 62500 Hz), no resampling.
       Output: 16 kHz 2-pole low-pass by default (user's pick on After Burner: "more bassy"); BOOT
-      button steps off (LED green) / 16 kHz (yellow) / 10 kHz (orange). Gain x4: Ken peaks ~20000.
+      button steps off (LED green) / 16 kHz (yellow) / 10 kHz (orange). Level: automatic, up to x4, dropping at once
+      if a sample would pass 20000 (Ken stays x4; After Burner, raw peak ~17000, drops to ~1.1).
+      Fixed x4 made After Burner clip ("bad wind"); x2 still distorted on the user's sound bar
+      though only a few samples clipped: full scale (2 V) seems too hot for its input.
       The user first heard it as hissy/metallic, later as clean with identical output: probably
       the sound bar, not the code.
+      `tools/pc/vgmrender.cpp` (PC, built with Zig) proved the two-core split bit-exact against one
+      chip. Tunes with SegaPCM play first for now (testing After Burner).
       SD mount is retried 3 times: after flashing, the first attempt often fails (0x102).
 - [ ] Add SegaPCM: After Burner
 - [ ] Spectrum as the controller. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),

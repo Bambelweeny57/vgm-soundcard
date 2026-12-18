@@ -59,7 +59,9 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
 
 ## Plan
 - [x] Test tone through the DAC, heard on the user's sound bar 2026-12-18 (DAC on 3V3, pads set)
-- [ ] Read a VGM file from SD
+- [x] Read a VGM file from SD 2026-12-18: SPI at 20 MHz, long file names on, .vgz unpacked in PSRAM
+      with the ROM's miniz (After Burner 495 KB in 262 ms). Card: 4 GB FAT32 labelled VGM.
+      IN-OUT bridged, so 5Vin is now 5V out (SD board VCC).
 - [ ] YM2151-only tune; measure the CPU load (this decides whether the idea is feasible)
 - [ ] Add SegaPCM: After Burner
 - [ ] Spectrum as the controller. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),

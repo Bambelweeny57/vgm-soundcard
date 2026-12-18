@@ -58,6 +58,8 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
   bootloader_flash.c for this project only. Check if it is still needed when updating the platform.
 
 ## Plan
+Videos of the board playing are in `videos/` (git-ignored: copyrighted music, phone metadata).
+
 - [x] Test tone through the DAC, heard on the user's sound bar 2026-12-18 (DAC on 3V3, pads set)
 - [x] Read a VGM file from SD 2026-12-18: SPI at 20 MHz, long file names on, .vgz unpacked in PSRAM
       with the ROM's miniz (After Burner 495 KB in 262 ms). Card: 4 GB FAT32 labelled VGM.
@@ -84,7 +86,10 @@ The user's preferences and workflow are in `~/.claude/CLAUDE.md`. Related: Touch
       interpolated up. Sample ROM (After Burner: 512 KB) in PSRAM. Mixed at 1.3x the YM2151 (1.0
       was a tiny bit quiet; VGMPlay uses 1.5). Load: core 1 ~58%, core 0 ~37%.
       Final Take Off (After Burner II, same board) also plays well; core 0 ~62% (more PCM channels).
-- [ ] Spectrum as the controller. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
+      Also After Burner and Final Take Off (Melody Version), from 3D After Burner II (3DS, 2013) but
+      for the same Sega X chips: play well ("goose bumps"). Final Take Off (Melody) has no loop point.
+- [ ] Spectrum as the controller. The user has ordered a Spectrum expansion bus break-out board
+      (2026-12-18) to bring the bus to the breadboard. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
       GAL for decoding; not the cheap MOSFET level shifters.
 
 ## Folders

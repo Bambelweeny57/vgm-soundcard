@@ -56,6 +56,7 @@ static void i2s_start(uint32_t rate)
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chan.dma_desc_num = 6;
     chan.dma_frame_num = FRAMES;
+    chan.auto_clear = true; // silence, not a repeating buffer, while the next tune loads
     ESP_ERROR_CHECK(i2s_new_channel(&chan, &tx, NULL));
     i2s_std_config_t std = {};
     std.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(rate);
@@ -109,10 +110,12 @@ struct biquad {
     }
 };
 
-// True once per press of the BOOT button (GPIO 0, low when pressed).
-static bool boot_pressed()
+// The BOOT button (GPIO 0, low when pressed), checked once per buffer (about 4 ms):
+// a short tap returns 1 (next filter) when released, holding it for a second returns 2 (next tune).
+static int boot_button()
 {
-    static bool init, was;
+    static bool init, was, held;
+    static int64_t down_at;
     if (!init) {
         gpio_config_t io = {};
         io.pin_bit_mask = 1ULL << 0;
@@ -122,9 +125,19 @@ static bool boot_pressed()
         init = true;
     }
     bool down = !gpio_get_level(GPIO_NUM_0);
-    bool pressed = down && !was;
+    int64_t now = esp_timer_get_time();
+    int result = 0;
+    if (down && !was) {
+        down_at = now;
+        held = false;
+    } else if (down && !held && now - down_at > 1000000) {
+        held = true;
+        result = 2;
+    } else if (!down && was && !held && now - down_at > 30000) {
+        result = 1;
+    }
     was = down;
-    return pressed;
+    return result;
 }
 
 struct vgm_state {
@@ -342,7 +355,12 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
         frames += FRAMES;
         size_t written;
         i2s_channel_write(tx, buf, sizeof buf, &written, portMAX_DELAY);
-        if (boot_pressed()) {
+        int button = boot_button();
+        if (button == 2) {
+            printf("Skipping to the next tune\n");
+            break;
+        }
+        if (button == 1) {
             filter_sel = (filter_sel + 1) % (sizeof filters / sizeof filters[0]);
             lp.set(filters[filter_sel].hz, rate);
             led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);

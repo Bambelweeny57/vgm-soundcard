@@ -25,3 +25,6 @@ Results, first minute (or the whole tune if shorter):
   Peaks, FM / SN76489 (at PSG_SCALE 1.0, now 0.5) / mix: Sonic 1 Green Hill Zone 14094 / 8558 / 21770, Sonic 2 Emerald Hill Zone
   10670 / 5174 / 14332, Thunder Force IV Stage 1A 7960 / 2925 / 10591, Lemmings Stage 1
   10145 / 4096 / 13884.
+- 2026-12-19, Space Harrier (YM2203 + SegaPCM), one part against two: no sample differs. Peaks,
+  FM / SegaPCM + SSG: Theme 10016 / 15891, Squilla 9600 / 15337, Wiwi Jumbo 32768 / 16382 (its FM
+  is that loud all through).

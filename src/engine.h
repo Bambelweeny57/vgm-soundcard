@@ -8,8 +8,11 @@
 // outputs up and applies what the real chip does to the total (the YM2151's YM3012 DAC rounding,
 // the YM2612's scaling), so one part and two parts give exactly the same samples.
 //
-// The output runs at the FM chip's own rate (YM2151: clock / 64, YM2612: clock / 144), or at 44100 Hz
-// if there is no FM chip. The other chips are brought to that rate.
+// The output runs at the FM chip's own rate (YM2151: clock / 64, YM2612: clock / 144, YM2203's FM:
+// clock / 72), or at 44100 Hz if there is no FM chip. The other chips are brought to that rate.
+//
+// Chips: YM2151 (arcade), YM2612 + SN76489 (Mega Drive), YM2203 + SegaPCM (Sega Hang-On board,
+// Space Harrier), SegaPCM with the YM2151 (Sega X board, After Burner).
 #pragma once
 #include <cstdint>
 #include <cstddef>
@@ -24,6 +27,9 @@
 // Levels of the other chips against the FM chip
 #ifndef PCM_SCALE
 #define PCM_SCALE 1.3f // SegaPCM against the YM2151: 1.0 was a tiny bit quiet by ear (VGMPlay uses 1.5)
+#endif
+#ifndef SSG_SCALE
+#define SSG_SCALE 1.0f // YM2203 SSG (0 to 16382 per channel, DC removed: +-8191 for a square, as a full FM channel)
 #endif
 #ifndef PSG_SCALE
 #define PSG_SCALE 0.5f // SN76489: my square waves swing +-4096 per channel, the real chip 0 to full, so
@@ -44,7 +50,7 @@ struct header {
     const char *chips(char *text, size_t len) const; // e.g. "YM2612 + SN76489"
 };
 
-enum fm_kind { FM_NONE, FM_OPM, FM_OPN2 };
+enum fm_kind { FM_NONE, FM_OPM, FM_OPN2, FM_OPN };
 
 class host : public ymfm::ymfm_interface
 {
@@ -67,10 +73,22 @@ public:
     void generate_channels(int32_t *out, uint32_t chanmask);
 };
 
+// A YM2203 run at its FM rate (clock / 72 with the usual prescaler of 6) instead of ymfm's own
+// rates (up to clock / 4): the FM for some channels (output before the DAC rounding), and the SSG
+// (an AY-3-8910 inside) stepped on its own at clock / 16 by ssg_tick().
+class opn_part : public ymfm::ym2203
+{
+public:
+    using ym2203::ym2203;
+    void generate_channels(int32_t *out, uint32_t chanmask);
+    int32_t ssg_tick(); // one SSG step; returns the three channels added up (0 to 3 x 16382)
+};
+
 struct part {
     host h;
     opm_part opm{ h };
     opn2_part opn2{ h };
+    opn_part opn{ h };
     sn76489 psg;
     segapcm pcm;
     void *(*alloc)(size_t) = malloc; // for the sample ROMs (the firmware puts them in PSRAM)
@@ -101,6 +119,8 @@ private:
     uint32_t bank_size, bank_pos;
     uint32_t pcm_step, pcm_pos; // SegaPCM: its samples per output sample, 16.16
     int32_t pcm_prev[2], pcm_cur[2];
+    uint32_t ssg_step, ssg_pos; // YM2203 SSG steps per output sample, 16.16
+    float ssg_in, ssg_out;      // DC blocker: the SSG only outputs positive levels
     bool step();
     void data_block();
 };

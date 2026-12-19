@@ -101,7 +101,13 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       SN76489 level (`PSG_SCALE` 0.5): ours swings +-4096 per channel, the real chip 0 to full, so half
       matches MAME's Mega Drive mix. At 1.0 Sonic sounded empty, drums faint (user, 2026-12-19): the
       PSG was as loud as all the FM together. The DAC drums do play (full level, peak 5440).
-- [ ] Space Harrier (Hang-On board: YM2203 + SegaPCM at 8 MHz).
+- [x] Space Harrier (Hang-On board: YM2203 + SegaPCM at 8 MHz), confirmed by ear 2026-12-19 ("fab").
+      ymfm's YM2203 rates (up to clock / 4) are too fast, so `opn_part` clocks its FM at clock / 72 =
+      55556 Hz (prescaler 6: every Space Harrier tune sets it with 0x2D) and steps the SSG at
+      clock / 16, averaged per sample, DC removed (the SSG only outputs positive levels), mixed at a full
+      FM channel's level as MAME does. FM split 2 + 1 channels. SegaPCM (62500 Hz) resampled to 55556,
+      at the same 1.3 as on the X board. Load: core 1 ~25%, core 0 ~44%. Wiwi Jumbo's FM is near full
+      scale all through (in the tune; the automatic level copes).
 - [ ] Neo Geo (YM2610, ADPCM ROMs in data blocks 0x82 / 0x83).
 - [ ] Spectrum as the controller. The user has ordered a Spectrum expansion bus break-out board
       (2026-12-18) to bring the bus to the breadboard. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),

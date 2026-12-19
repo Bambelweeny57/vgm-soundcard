@@ -81,6 +81,22 @@ void opn2_part::generate_channels(int32_t *out, uint32_t chanmask)
     out[1] = r;
 }
 
+void opn_part::generate_channels(int32_t *out, uint32_t chanmask)
+{
+    fm_engine::output_data o;
+    m_fm.clock(chanmask);
+    m_fm.output(o.clear(), 0, 32767, chanmask); // OPN: 14 bits, no clipping per channel
+    out[0] = out[1] = o.data[0];                // mono
+}
+
+int32_t opn_part::ssg_tick()
+{
+    ymfm::ssg_engine::output_data o;
+    m_ssg.clock();
+    m_ssg.output(o);
+    return o.data[0] + o.data[1] + o.data[2];
+}
+
 bool part::start(const uint8_t *data, size_t len, int loop_count, int idx, int cnt)
 {
     vgm = data, size = len, loops = loop_count, index = idx, count = cnt;
@@ -99,6 +115,11 @@ bool part::start(const uint8_t *data, size_t len, int loop_count, int idx, int c
         opn2.reset();
         rate = opn2.sample_rate(hd.ym2612);
         fm_mask = count == 1 ? 0x3f : index == 0 ? 0x07 : 0x38;
+    } else if (hd.ym2203) {
+        fm = FM_OPN;
+        opn.reset();
+        rate = hd.ym2203 / 72; // the prescaler is 6 after a reset and in every tune so far
+        fm_mask = count == 1 ? 0x07 : index == 0 ? 0x03 : 0x04;
     } else {
         fm = FM_NONE;
         rate = 44100;
@@ -106,13 +127,16 @@ bool part::start(const uint8_t *data, size_t len, int loop_count, int idx, int c
     }
     extras = index == count - 1;
     if (fm == FM_NONE && !hd.sn76489 && !hd.segapcm)
-        return false; // nothing here yet for YM2203 / YM2610 tunes
+        return false; // nothing here yet for YM2610 tunes
     psg.reset(hd.sn76489 ? hd.sn76489 : 3579545, rate, hd.sn_feedback, hd.sn_width);
     pcm.alloc = alloc;
     pcm.reset(hd.segapcm_intf);
     pcm_step = (uint32_t)(((uint64_t)(hd.segapcm / 128) << 16) / rate);
     pcm_pos = 0x10000 - pcm_step; // the first output sample fetches the first SegaPCM sample
     pcm_prev[0] = pcm_prev[1] = pcm_cur[0] = pcm_cur[1] = 0;
+    ssg_step = (uint32_t)(((uint64_t)(hd.ym2203 / 16) << 16) / rate);
+    ssg_pos = 0;
+    ssg_in = ssg_out = 0;
     p = hd.data_at;
     wait = frac = 0;
     ok = true;
@@ -141,6 +165,8 @@ void part::render()
             opm.generate_channels(o, fm_mask);
         else if (fm == FM_OPN2)
             opn2.generate_channels(o, fm_mask);
+        else if (fm == FM_OPN)
+            opn.generate_channels(o, fm_mask);
         if (extras) {
             if (hd.segapcm) { // linear interpolation between the chip's own samples
                 for (pcm_pos += pcm_step; pcm_pos >= 0x10000; pcm_pos -= 0x10000) {
@@ -150,6 +176,19 @@ void part::render()
                 }
                 for (int s = 0; s < 2; s++)
                     e[s] += (pcm_prev[s] + (int32_t)((int64_t)(pcm_cur[s] - pcm_prev[s]) * pcm_pos >> 16)) * PCM_SCALE;
+            }
+            if (fm == FM_OPN) { // the SSG's steps in this sample, averaged, then the DC taken off
+                ssg_pos += ssg_step;
+                uint32_t n = ssg_pos >> 16;
+                ssg_pos &= 0xffff;
+                int32_t sum = 0;
+                for (uint32_t t = 0; t < n; t++)
+                    sum += opn.ssg_tick();
+                float x = n ? (float)sum / n : ssg_in;
+                ssg_out = x - ssg_in + 0.9995f * ssg_out;
+                ssg_in = x;
+                e[0] += ssg_out * SSG_SCALE;
+                e[1] += ssg_out * SSG_SCALE;
             }
             if (hd.sn76489) {
                 int32_t l = 0, r = 0;
@@ -216,6 +255,11 @@ bool part::step()
         case 0x53: // YM2612 port 1
             opn2.write(2, vgm[p + 1]);
             opn2.write(3, vgm[p + 2]);
+            p += 3;
+            continue;
+        case 0x55: // YM2203
+            opn.write(0, vgm[p + 1]);
+            opn.write(1, vgm[p + 2]);
             p += 3;
             continue;
         case 0x54: // YM2151
@@ -289,10 +333,10 @@ void mix(part *const *parts, int count, int i, float out[2])
             fm[s] += parts[n]->fm_out[2 * i + s];
             ex[s] += parts[n]->extra[2 * i + s];
         }
-    if (parts[0]->fm == FM_OPM) {
+    if (parts[0]->fm == FM_OPM || parts[0]->fm == FM_OPN) {
         ymfm::ym2151::output_data o;
         o.data[0] = fm[0], o.data[1] = fm[1];
-        o.roundtrip_fp(); // the YM3012 DAC's 10.3 floating point
+        o.roundtrip_fp(); // the DAC's 10.3 floating point (YM3012; the YM2203 has it built in)
         fm[0] = o.data[0], fm[1] = o.data[1];
     } else if (parts[0]->fm == FM_OPN2) { // as ym2612::generate: the average of six channels
         for (int s = 0; s < 2; s++)

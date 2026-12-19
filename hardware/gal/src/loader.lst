@@ -1,0 +1,100 @@
+LISTING FOR LOGIC DESCRIPTION FILE: loader.pld                       Page 1
+
+CUPL(WM): Universal Compiler for Programmable Logic
+Version 5.0a Serial# MW-10400000
+Copyright (c) 1983, 1998 Logical Devices, Inc.
+Created Sat Dec 19 20:32:17 2026
+
+  1:Name     Loader;
+  2:PartNo   GAL22V10;
+  3:Date     20/12/2026;
+  4:Revision 0.1;
+  5:Designer Bambleweeny57;
+  6:Company  Submeson Brain Corporation;
+  7:Assembly vgm-soundcard Spectrum interface;
+  8:Location U2;
+  9:Device   g22v10;
+ 10:
+ 11:/*
+ 12:    The card's reply byte (U4 74HCT595) and the loader.
+ 13:
+ 14:    Reply: the ESP32 shifts a byte into U4, latches it (RCLK), then raises TXSET: TXF ("reply
+ 15:    waiting") is set. Each rise of TXSET counts once, however long it stays high. A read of port 0x3F (DATARD from U1) puts U4 on the data bus and takes the
+ 16:    byte: TXF clears. GOT holds until the read has ended, and the ESP32 watches FULL = TXF or GOT,
+ 17:    so it never changes U4 while the Z80 is still reading it.
+ 18:
+ 19:    Loader: while LOAD (from the ESP32) and the BOOT jumper are both on, the Spectrum's ROM is
+ 20:    switched off (/ROMCS pulled high by Q1, switched by Q2) and every read of 0x0000-0x3FFF
+ 21:    becomes a read of U4.
+ 22:    If no byte is waiting, /WAIT holds the Z80 until the ESP32 supplies one. So the ESP32 feeds
+ 23:    the Z80 instructions one byte at a time ("put this byte in RAM, next address", ..., "jump"),
+ 24:    and the Z80 copies a program from the SD card into RAM and runs it. Then the ESP32 drops
+ 25:    LOAD and the Spectrum's own ROM is back.
+ 26:    At power-on LOAD is pulled on, so the Z80 waits at its first instruction until the ESP32 is
+ 27:    ready. With the BOOT jumper off, the card never touches the ROM or /WAIT.
+ 28:*/
+ 29:
+ 30:/* Inputs */
+ 31:PIN 1  = A14;
+ 32:PIN 2  = A15;
+ 33:PIN 3  = !MREQ;
+ 34:PIN 4  = !RD;
+ 35:PIN 5  = LOAD;      /* from the ESP32: feed the Z80 (pulled on at power-on) */
+ 36:PIN 6  = TXSET;     /* from the ESP32: a byte is ready in U4 (each rise counts once) */
+ 37:PIN 7  = DATARD;    /* from U1: the Spectrum is reading port 0x3F */
+ 38:PIN 8  = !RESET;    /* Spectrum reset: clears TXF */
+ 39:PIN 9  = BOOTEN;    /* BOOT jumper: high (pulled up) = the card may take over at reset */
+ 40:/* PIN 10, 11, 13 spare inputs */
+ 41:
+ 42:/* Outputs */
+ 43:PIN 14 = ROMOFF;    /* high = switch the Spectrum's ROM off (Q2 BC547 turns on Q1 BC327, which drives /ROMCS high) */
+ 44:PIN 15 = !WAIT;     /* pulls the Z80's /WAIT low; not driven otherwise */
+ 45:PIN 16 = !OE595;    /* U4 74HCT595 output enable */
+ 46:PIN 17 = TXF;       /* to U1 (status bit D1): a reply is waiting */
+ 47:PIN 18 = GOT;       /* internal: U4's byte is being read */
+ 48:PIN 19 = FULL;      /* to the ESP32 (through U5): U4 is busy, don't change it */
+ 49:PIN 20 = ARM;       /* internal: TXSET may set TXF (cleared by a read, set again when TXSET is low) */
+ 50:/* PIN 21-23 spare */
+ 51:
+ 52:feeding = LOAD & BOOTEN;
+ 53:romrd   = MREQ & RD & !A14 & !A15;
+
+LISTING FOR LOGIC DESCRIPTION FILE: loader.pld                       Page 2
+
+CUPL(WM): Universal Compiler for Programmable Logic
+Version 5.0a Serial# MW-10400000
+Copyright (c) 1983, 1998 Logical Devices, Inc.
+Created Sat Dec 19 20:32:17 2026
+
+ 54:feed    = feeding & romrd;
+ 55:read    = DATARD # feed;
+ 56:
+ 57:ROMOFF = feeding;
+ 58:ROMOFF.oe = 'b'1;
+ 59:
+ 60:GOT = read & TXF # GOT & read;
+ 61:GOT.oe = 'b'1;
+ 62:
+ 63:/* A TXSET counts once: a read clears ARM, and only TXSET going low sets it again, so the
+ 64:   ESP32 can hold TXSET high as long as it likes without the Z80 getting the byte twice. */
+ 65:ARM = (!TXSET # ARM) & !GOT;
+ 66:ARM.oe = 'b'1;
+ 67:
+ 68:TXF = (TXSET & ARM # TXF & !GOT) & !RESET;
+ 69:TXF.oe = 'b'1;
+ 70:
+ 71:FULL = TXF # GOT;
+ 72:FULL.oe = 'b'1;
+ 73:
+ 74:OE595 = read;
+ 75:OE595.oe = 'b'1;
+ 76:
+ 77:WAIT = 'b'1;
+ 78:WAIT.oe = feed & !TXF & !GOT;
+ 79:
+ 80:
+
+
+
+Jedec Fuse Checksum       (7465)
+Jedec Transmit Checksum   (9582)

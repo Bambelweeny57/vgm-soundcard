@@ -28,22 +28,24 @@ All of these were checked by ear on the real board.
 
 - **ESP32-S3 DevKitC-1 N16R8 clone:** two cores at 240 MHz, 16 MB flash and 8 MB PSRAM. The PSRAM holds the unpacked tune and its sample ROMs.
 - **PCM5102A I2S DAC board** (the common purple one): line out to an amplifier or sound bar, not to a bare speaker.
-- **microSD board** for SPI. The one used here has an AMS1117 regulator and a 74VHCT125 buffer, so it needs 5 V.
+- **3.3 V microSD board** for SPI: a small one with no regulator or buffer, just the card socket and 10k pull-ups, powered from the ESP32's 3V3.
 
 ### Wiring
 
 | DAC | ESP32-S3 | | SD board | ESP32-S3 |
 |---|---|---|---|---|
-| VIN | 3V3 | | VCC | 5Vin (see below) |
-| GND | GND | | GND | GND |
-| SCK | GND | | CS | GPIO 10 |
-| BCK | GPIO 4 | | MOSI | GPIO 11 |
-| LCK | GPIO 5 | | SCK | GPIO 12 |
-| DIN | GPIO 6 | | MISO | GPIO 13 |
+| SCK | GND, or bridge the jumper (see below) | | 3V3 | 3V3 |
+| BCK | GPIO 4 | | CS | GPIO 10 |
+| DIN | GPIO 6 | | MOSI | GPIO 11 |
+| LCK | GPIO 5 | | CLK | GPIO 12 |
+| GND | GND | | MISO | GPIO 13 |
+| VIN | 3V3 | | GND | GND |
+
+Both tables follow the order of the pins on the boards. The SD board's square pad is 3V3.
 
 - **DAC solder pads (on the back):** bridge H1, H2 and H4 from the middle to L, and H3 from the middle to H. That sets the normal filter, no de-emphasis, not muted, and I2S format. Out of the box they are all open, and the DAC stays silent.
-- **DAC SCK:** must go to GND, so that the PCM5102A makes its own clock. On these boards the small solder jumper next to the SCK pin usually does that when bridged, which saves a wire.
-- **5 V for the SD board:** on this ESP32-S3 board, 5Vin is only an input until the IN-OUT jumper on the front is bridged. An SD board made for 3.3 V can go straight to 3V3 instead.
+- **DAC SCK:** must go to GND, so that the PCM5102A makes its own clock. On the board used here, bridging the small solder jumper next to the SCK pin does that (checked with a meter), so the SCK pin needs no wire.
+- **Older 5 V SD boards** (with an AMS1117 regulator and a 74VHCT125 buffer) work too, with the same signals, but need 5 V. On this ESP32-S3 board, 5Vin is only an input until the IN-OUT jumper on the front is bridged.
 - **LED and BOOT button:** both are on the ESP32-S3 board itself.
 
 ## Using it

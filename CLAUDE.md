@@ -108,7 +108,13 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       FM channel's level as MAME does. FM split 2 + 1 channels. SegaPCM (62500 Hz) resampled to 55556,
       at the same 1.3 as on the X board. Load: core 1 ~25%, core 0 ~44%. Wiwi Jumbo's FM is near full
       scale all through (in the tune; the automatic level copes).
-- [ ] Neo Geo (YM2610, ADPCM ROMs in data blocks 0x82 / 0x83).
+- [x] Neo Geo (YM2610), Metal Slug confirmed by ear 2026-12-19 ("fab"). `opnb_part` clocks the FM
+      and ADPCM at clock / 144 = 55556 Hz as ymfm's lower fidelity does (FM 2 + 2 channels; ADPCM-A,
+      ADPCM-B and the SSG at clock / 32 with the second part; the clamp on the total in `mix()`). The
+      ADPCM ROMs (data blocks 0x82 / 0x83) are read where they lie in the unpacked tune via a table
+      of pieces (`rom_map`), not copied: the header's ROM size can be 16 MB. SSG at 0.19 (ymfm's 2/3,
+      MAME's Neo Geo 0.28 vs 0.98 FM). Load: core 1 ~29%, core 0 ~69%. Metal Slug Stage 1 (2.4 MB)
+      takes 3 s to unpack. Most of Metal Slug's music is ADPCM samples.
 - [ ] Spectrum as the controller. The user has ordered a Spectrum expansion bus break-out board
       (2026-12-18) to bring the bus to the breadboard. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
       GAL for decoding; not the cheap MOSFET level shifters.

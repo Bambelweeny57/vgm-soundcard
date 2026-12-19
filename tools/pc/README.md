@@ -28,3 +28,5 @@ Results, first minute (or the whole tune if shorter):
 - 2026-12-19, Space Harrier (YM2203 + SegaPCM), one part against two: no sample differs. Peaks,
   FM / SegaPCM + SSG: Theme 10016 / 15891, Squilla 9600 / 15337, Wiwi Jumbo 32768 / 16382 (its FM
   is that loud all through).
+- 2026-12-19, Neo Geo (YM2610), one part against two: no sample differs. Metal Slug Stage 1 peaks
+  at 27777 (ADPCM alone 23476), Last Resort Stage 1 at 11120.

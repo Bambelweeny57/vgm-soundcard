@@ -78,7 +78,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       The user first heard it as hissy/metallic, later as clean with identical output: probably
       the sound bar, not the code.
       `tools/pc/vgmrender.cpp` (PC, built with Zig) proved the two-core split bit-exact against one
-      chip. Tunes with SegaPCM play first for now (testing After Burner).
+      chip.
       SD mount is retried 3 times: after flashing, the first attempt often fails (0x102).
 - [x] Add SegaPCM: After Burner 2026-12-18, confirmed by ear ("spot on"). `src/segapcm.h` (ours,
       modelled on MAME's segapcm.cpp) is shared by the firmware and the PC renderer. It runs on core 0
@@ -88,6 +88,21 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Final Take Off (After Burner II, same board) also plays well; core 0 ~62% (more PCM channels).
       Also After Burner and Final Take Off (Melody Version), from 3D After Burner II (3DS, 2013) but
       for the same Sega X chips: play well ("goose bumps"). Final Take Off (Melody) has no loop point.
+- [x] Chips chosen per tune from the VGM header (2026-12-19): `src/engine.h/.cpp` is shared by
+      the firmware and the PC renderer. Two parts, one per core, each with its own FM chip copy
+      making half the channels; the last part also makes the other chips. `mix()` adds the raw
+      sums and applies the chip's own rounding / scaling to the total, so the split stays
+      bit-exact. Only the SD card's root folder is played, in folder order: the user copies over
+      what to test (2026-12-19). Subfolders of `vgm/` group the tunes by system.
+- [x] Mega Drive (YM2612 + SN76489, Sonic), confirmed by ear 2026-12-19 ("perfect"; Sonic 1, Sonic 2, Lemmings): YM2612 split 3 + 3 channels (the DAC goes with
+      channel 6) at clock / 144 = 53267 Hz; `src/sn76489.h` (ours) steps every clock / 16 and averages.
+      YM2612 PCM from data blocks of type 0 (`0x8n`, `0xE0`); no tune uses the DAC stream commands
+      (0x90-0x95). PC renderer: bit-exact, no clipping. Board: ~45% per core.
+      SN76489 level (`PSG_SCALE` 0.5): ours swings +-4096 per channel, the real chip 0 to full, so half
+      matches MAME's Mega Drive mix. At 1.0 Sonic sounded empty, drums faint (user, 2026-12-19): the
+      PSG was as loud as all the FM together. The DAC drums do play (full level, peak 5440).
+- [ ] Space Harrier (Hang-On board: YM2203 + SegaPCM at 8 MHz).
+- [ ] Neo Geo (YM2610, ADPCM ROMs in data blocks 0x82 / 0x83).
 - [ ] Spectrum as the controller. The user has ordered a Spectrum expansion bus break-out board
       (2026-12-18) to bring the bus to the breadboard. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
       GAL for decoding; not the cheap MOSFET level shifters.

@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compile mailbox GAL (U1)",
+      "type": "shell",
+      "command": "cmd.exe",
+      "args": ["/c", "${workspaceFolder}\\tools\\cupl.bat", "mailbox.pld"],
+      "options": { "cwd": "${workspaceFolder}\\src" },
+      "group": "build",
+      "problemMatcher": [],
+      "detail": "Compiles mailbox.pld to mailbox.jed"
+    },
+    {
+      "label": "Compile loader GAL (U2)",
+      "type": "shell",
+      "command": "cmd.exe",
+      "args": ["/c", "${workspaceFolder}\\tools\\cupl.bat", "loader.pld"],
+      "options": { "cwd": "${workspaceFolder}\\src" },
+      "group": "build",
+      "problemMatcher": [],
+      "detail": "Compiles loader.pld to loader.jed"
+    },
+    {
+      "label": "Test both GALs",
+      "type": "shell",
+      "command": "cmd.exe",
+      "args": ["/c", "%USERPROFILE%\\.platformio\\penv\\Scripts\\python.exe ..\\tools\\galsim.py mailbox && %USERPROFILE%\\.platformio\\penv\\Scripts\\python.exe ..\\tools\\galsim.py loader"],
+      "options": { "cwd": "${workspaceFolder}\\src" },
+      "group": "test",
+      "dependsOn": ["Compile mailbox GAL (U1)", "Compile loader GAL (U2)"],
+      "dependsOrder": "sequence",
+      "problemMatcher": [],
+      "detail": "Runs the .si test vectors against the .jed fuse maps (tools/galsim.py)"
+    }
+  ]
+}

@@ -115,24 +115,20 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       of pieces (`rom_map`), not copied: the header's ROM size can be 16 MB. SSG at 0.19 (ymfm's 2/3,
       MAME's Neo Geo 0.28 vs 0.98 FM). Load: core 1 ~29%, core 0 ~69%. Metal Slug Stage 1 (2.4 MB)
       takes 3 s to unpack. Most of Metal Slug's music is ADPCM samples.
-- [ ] Spectrum interface, design agreed 2026-12-19 (not built yet): "mailbox" (the ESP32 can't answer
-      within a Z80 bus cycle, so bytes are latched both ways). All through-hole DIP for the first board,
-      in sockets; KiCad 10 (10.0.5, kicad-cli available); no pass-through fingers; DIP GAL. Carrier PCB
-      with a 2x28 Spectrum edge socket, ESP32-S3 on female headers, pads to solder the DAC and the
-      new 3.3 V SD boards (6 pins, 2.54 mm, square pad first: 3V3, CS, MOSI, CLK, MISO, GND; own 10k
-      pull-ups; on the breadboard from 3V3 and playing fine 2026-12-20) and the DAC (SCK BCK DIN LCK
-      GND VIN; its SCK solder jumper does ground SCK when bridged, so SCK needs no wire).
-      Parts (user has all three): GAL22V10 / ATF22V10C (CQZ if possible: a 48K's 7805 is near its limit), 2x 74HCT573
-      (user has them; LE from the GAL for the Spectrum-to-card byte, from the ESP32 for card-to-Spectrum),
-      2x 74HC4050 (5 V to 3.3 V, non-inverting; inputs above VCC allowed): ordered, due Tue 2026-12-22.
-      The user's CD4049 (inverting, same idea) is the fallback; design for the 4050 (same DIP-16 pinout
-      apart from the inversion). ESP32 needs 20 GPIOs (8 in, 8 out, 2 flags,
-      2 strobes): free ones incl. 19/20 (unused OTG) and straps 3/45/46 as outputs. Ports need A0, A1,
-      A3, A4, A5 high (ULA, 128 AY/paging, Interface 1, Kempston), e.g. 0xBB data / 0xBF status.
-      Spectrum 5 V to ESP32 5Vin via a Schottky diode. Not usable: TXS0108E modules (auto-direction).
-- [ ] Spectrum as the controller. The user has ordered a Spectrum expansion bus break-out board
-      (2026-12-18) to bring the bus to the breadboard. Bus parts only then: 74LVC245 (5V to 3.3V), 74HCT245 (3.3V to 5V),
-      GAL for decoding; not the cheap MOSFET level shifters.
+- [ ] Spectrum interface (branch `spectrum-interface`, not built yet). Full design in
+      `hardware/README.md`; GAL sources and tests in `hardware/gal/`. Agreed with the user:
+      mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that
+      feeds the Z80 instructions (`LD (HL),n` / `INC HL`) through U4 with the ROM off and /WAIT,
+      so the card copies a program from SD into the Spectrum's RAM and runs it (the user's idea:
+      "like a divMMC"; no RAM or ROM on the card: don't propose that again); no AY mode, no
+      pass-through, all through-hole DIP in sockets, pads for the DAC and the 3.3 V SD board
+      (SD: 3V3 CS MOSI CLK MISO GND, square pad first, own 10k pull-ups; DAC: SCK BCK DIN LCK GND
+      VIN, its SCK jumper grounds SCK). Ports 0x3F data, 0x7F status (D0 busy, D1 reply), fully
+      decoded. Two GAL22V10 (user has loads), 74HCT573 (has), 74HCT595 (checking), 2x 74HC4050
+      (due Tue 2026-12-22; CD4049 inverting fallback), BC547 + BC327 for /ROMCS (680 R on a 48K:
+      ~7 mA), Schottky from Spectrum 5 V to the ESP32 5V pin. KiCad 10.0.5 (kicad-cli) next:
+      schematic then PCB; ESP32 header rows taken as 25.4 mm apart ("11 pins wide"), unconfirmed.
+      WinCUPL's csim fails here ("could not open: &.abs"): use `hardware/gal/tools/galsim.py`.
 
 ## Folders
 - `images/`: the user's photos for Claude to look at. Git-ignored (phone photos can hold location data).

@@ -1,0 +1,59 @@
+Name     Mailbox;
+PartNo   GAL22V10;
+Date     20/12/2026;
+Revision 0.1;
+Designer Bambleweeny57;
+Company  Submeson Brain Corporation;
+Assembly vgm-soundcard Spectrum interface;
+Location U1;
+Device   g22v10;
+
+ORDER: IORQ, %1, RD, %1, WR, %1, RESET, %1, ACK, %1, TXF, %2, A7, A6, A5, A4, A3, A2, A1, A0, %2,
+       LE, %1, RXF, %1, D0, %1, D1, %1, DATARD, %1, WS;
+
+VECTORS:
+$msg "reset";
+1 1 1 0 0 0  00111111  L L Z Z L L
+$msg "idle";
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "OUT (0x3F): latch open, RXF not set until the write ends";
+0 1 0 1 0 0  00111111  H L Z Z L H
+$msg "write ends: RXF set, WS clear";
+1 1 1 1 0 0  00111111  L H Z Z L L
+$msg "IN (0x7F): D0 = busy";
+0 0 1 1 0 0  01111111  L H H L L L
+1 1 1 1 0 0  01111111  L H Z Z L L
+$msg "ESP32 ACK clears RXF";
+1 1 1 1 1 0  00111111  L L Z Z L L
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "IN (0x7F): not busy";
+0 0 1 1 0 0  01111111  L L L L L L
+$msg "OUT to other ports does nothing";
+0 1 0 1 0 0  00111110  L L Z Z L L
+0 1 0 1 0 0  10111111  L L Z Z L L
+0 1 0 1 0 0  01111111  L L Z Z L L
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "IN (0x3F) with a reply waiting: DATARD, status D1";
+1 1 1 1 0 1  00111111  L L Z Z L L
+0 0 1 1 0 1  01111111  L L L H L L
+0 0 1 1 0 1  00111111  L L Z Z H L
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "IN from other ports does nothing";
+0 0 1 1 0 0  10111111  L L Z Z L L
+0 0 1 1 0 0  11111111  L L Z Z L L
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "memory write with the same low byte does nothing";
+1 1 0 1 0 0  00111111  L L Z Z L L
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "OUT ends while ACK is still high: byte kept";
+1 1 1 1 1 0  00111111  L L Z Z L L
+0 1 0 1 1 0  00111111  H L Z Z L H
+1 1 1 1 1 0  00111111  L H Z Z L H
+1 1 1 1 0 0  00111111  L H Z Z L L
+1 1 1 1 1 0  00111111  L L Z Z L L
+1 1 1 1 0 0  00111111  L L Z Z L L
+$msg "second byte, reset while waiting clears RXF";
+0 1 0 1 0 0  00111111  H L Z Z L H
+1 1 1 1 0 0  00111111  L H Z Z L L
+1 1 1 0 0 0  00111111  L L Z Z L L
+1 1 1 1 0 0  00111111  L L Z Z L L

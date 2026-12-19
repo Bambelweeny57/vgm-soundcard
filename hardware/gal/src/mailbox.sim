@@ -1,0 +1,98 @@
+%SIGNAL
+PIN   1 =  A0 
+PIN   2 =  A1 
+PIN   3 =  A2 
+PIN   4 =  A3 
+PIN   5 =  A4 
+PIN   6 =  A5 
+PIN   7 =  A6 
+PIN   8 =  A7 
+PIN  14 =  ACK 
+PIN  18 =  D0 
+PIN  19 =  D1 
+PIN  20 =  DATARD 
+PIN   9 = !IORQ 
+PIN  16 =  LE 
+PIN  10 = !RD 
+PIN  13 = !RESET 
+PIN  17 =  RXF 
+PIN  15 =  TXF 
+PIN  11 = !WR 
+PIN  21 =  WS 
+%END
+
+%FIELD
+FIELD addr = A7,A6,A5,A4,A3,A2,A1,A0
+%END
+
+%EQUATION
+D0 =>
+    RXF
+
+D0.oe  =>
+    A0 & A1 & A2 & A3 & A4 & A5 & A6 & !A7 & !IORQ & !RD
+
+D1 =>
+    TXF
+
+D1.oe  =>
+    A0 & A1 & A2 & A3 & A4 & A5 & A6 & !A7 & !IORQ & !RD
+
+DATARD =>
+    A0 & A1 & A2 & A3 & A4 & A5 & !A6 & !A7 & !IORQ & !RD
+
+DATARD.oe  =>
+    1 
+
+LE =>
+    A0 & A1 & A2 & A3 & A4 & A5 & !A6 & !A7 & !IORQ & !WR
+
+LE.oe  =>
+    1 
+
+RXF =>
+    !ACK & RESET & RXF
+  # !A0 & RESET & WS
+  # !A1 & RESET & WS
+  # !A2 & RESET & WS
+  # !A3 & RESET & WS
+  # !A4 & RESET & WS
+  # !A5 & RESET & WS
+  # A6 & RESET & WS
+  # A7 & RESET & WS
+  # IORQ & RESET & WS
+  # RESET & WR & WS
+
+RXF.oe  =>
+    1 
+
+WS =>
+    ACK & RESET & WS
+  # RESET & !RXF & WS
+  # A0 & A1 & A2 & A3 & A4 & A5 & !A6 & !A7 & !IORQ & RESET & !WR
+
+WS.oe  =>
+    1 
+
+dataport =>
+    A0 & A1 & A2 & A3 & A4 & A5 & !A6 & !A7
+
+drd =>
+    A0 & A1 & A2 & A3 & A4 & A5 & !A6 & !A7 & IORQ & RD
+
+dwr =>
+    A0 & A1 & A2 & A3 & A4 & A5 & !A6 & !A7 & IORQ & WR
+
+srd =>
+    A0 & A1 & A2 & A3 & A4 & A5 & A6 & !A7 & IORQ & RD
+
+statport =>
+    A0 & A1 & A2 & A3 & A4 & A5 & A6 & !A7
+
+ACK.oe  =>
+    0 
+
+TXF.oe  =>
+    0 
+
+%END

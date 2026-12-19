@@ -1,0 +1,61 @@
+Name     Loader;
+PartNo   GAL22V10;
+Date     20/12/2026;
+Revision 0.1;
+Designer Bambleweeny57;
+Company  Submeson Brain Corporation;
+Assembly vgm-soundcard Spectrum interface;
+Location U2;
+Device   g22v10;
+
+ORDER: A15, A14, %1, MREQ, %1, RD, %1, LOAD, %1, BOOTEN, %1, TXSET, %1, DATARD, %1, RESET, %2,
+       ROMOFF, %1, WAIT, %1, OE595, %1, TXF, %1, GOT, %1, FULL, %1, ARM;
+
+VECTORS:
+$msg "power-on: LOAD pulled on, ROM off, Spectrum in reset";
+00 1 1 1 1 0 0 0  H Z H L L L H
+$msg "reset ends, first fetch from 0x0000: no byte yet, so WAIT";
+00 1 1 1 1 0 0 1  H Z H L L L H
+00 0 0 1 1 0 0 1  H L L L L L H
+$msg "ESP32: TXSET high, WAIT let go, byte taken (GOT)";
+00 0 0 1 1 1 0 1  H Z L L H H L
+$msg "ESP32 holds TXSET high past the end of the read: no second byte";
+00 1 1 1 1 1 0 1  H Z H L L L L
+00 0 0 1 1 1 0 1  H L L L L L L
+$msg "TXSET low, then high: next byte";
+00 0 0 1 1 0 0 1  H L L L L L H
+00 0 0 1 1 1 0 1  H Z L L H H L
+00 0 0 1 1 0 0 1  H Z L L H H L
+00 1 1 1 1 0 0 1  H Z H L L L H
+$msg "byte supplied before the fetch: no WAIT at all";
+00 1 1 1 1 1 0 1  H Z H H L H H
+00 1 1 1 1 0 0 1  H Z H H L H H
+01 0 0 1 1 0 0 1  H Z H H L H H
+$msg "(RAM read above does not take it) ROM-area fetch takes it";
+00 0 0 1 1 0 0 1  H Z L L H H L
+00 1 1 1 1 0 0 1  H Z H L L L H
+$msg "memory write to ROM area: nothing";
+00 0 1 1 1 0 0 1  H Z H L L L H
+00 1 1 1 1 0 0 1  H Z H L L L H
+$msg "RAM reads in the upper 48K: nothing";
+01 0 0 1 1 0 0 1  H Z H L L L H
+10 0 0 1 1 0 0 1  H Z H L L L H
+11 0 0 1 1 0 0 1  H Z H L L L H
+$msg "LOAD off: ROM back, ROM reads untouched";
+00 1 1 0 1 0 0 1  L Z H L L L H
+00 0 0 0 1 0 0 1  L Z H L L L H
+$msg "reply through port 0x3F: TXSET, IN reads U4";
+00 1 1 0 1 1 0 1  L Z H H L H H
+00 1 1 0 1 0 0 1  L Z H H L H H
+00 1 1 0 1 0 1 1  L Z L L H H L
+00 1 1 0 1 0 0 1  L Z H L L L H
+$msg "IN (0x3F) with no reply: U4 read, no WAIT";
+00 1 1 0 1 0 1 1  L Z L L L L H
+00 1 1 0 1 0 0 1  L Z H L L L H
+$msg "BOOT jumper off: LOAD does nothing";
+00 1 1 1 0 0 0 1  L Z H L L L H
+00 0 0 1 0 0 0 1  L Z H L L L H
+$msg "reset clears a waiting reply";
+00 1 1 0 1 1 0 1  L Z H H L H H
+00 1 1 0 1 0 0 1  L Z H H L H H
+00 1 1 0 1 0 0 0  L Z H L L L H

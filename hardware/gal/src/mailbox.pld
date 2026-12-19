@@ -1,0 +1,80 @@
+Name     Mailbox;
+PartNo   GAL22V10;
+Date     20/12/2026;
+Revision 0.1;
+Designer Bambleweeny57;
+Company  Submeson Brain Corporation;
+Assembly vgm-soundcard Spectrum interface;
+Location U1;
+Device   g22v10;
+
+/*
+    The Spectrum side of the mailbox between the Spectrum and the ESP32.
+
+    Port    OUT                              IN
+    0x3F    a byte to the card (U3 74HCT573)  the card's reply (U4 74HCT595, enabled by U2)
+    0x7F    -                                status: D0 = 1 card busy (last byte not taken yet),
+                                                     D1 = 1 a reply is waiting
+                                             D2-D7 are not driven: mask them off.
+
+    0x3F and 0x7F are the only lower-byte ports with A0-A5 all high, which keeps clear of the
+    ULA (A0), the 128's AY and paging (A1), the ZX Printer (A2), the Interface 1 (A3, A4) and
+    Kempston joysticks (A5); 0xBF (divMMC) and 0xFF (floating bus) are left alone too.
+
+    Spectrum to card: the latch U3 is open (LE high) for the whole OUT, so it holds the byte when
+    the write ends. RXF ("byte waiting", to the ESP32) is set only when the write has ended, so
+    the ESP32 can never read and acknowledge the byte while the Z80 is still writing it.
+    The ESP32 clears RXF with a pulse on ACK.
+*/
+
+/* Inputs */
+PIN 1  = A0;
+PIN 2  = A1;
+PIN 3  = A2;
+PIN 4  = A3;
+PIN 5  = A4;
+PIN 6  = A5;
+PIN 7  = A6;
+PIN 8  = A7;
+PIN 9  = !IORQ;
+PIN 10 = !RD;
+PIN 11 = !WR;
+PIN 13 = !RESET;    /* Spectrum reset: clears the flags */
+PIN 14 = ACK;       /* from the ESP32: byte taken, clear RXF (hold it until RXF is low) */
+PIN 15 = TXF;       /* from U2: a reply is waiting in U4 */
+
+/* Outputs */
+PIN 16 = LE;        /* U3 74HCT573 latch enable */
+PIN 17 = RXF;       /* to the ESP32 (through U5): a byte is waiting in U3 */
+PIN 18 = D0;        /* status bits onto the Spectrum's data bus */
+PIN 19 = D1;
+PIN 20 = DATARD;    /* to U2: the Spectrum is reading port 0x3F */
+PIN 21 = WS;        /* internal: a write has been seen and RXF not yet set */
+/* PIN 22, 23 spare */
+
+FIELD addr = [A7..A0];
+dataport = addr:'h'3F;
+statport = addr:'h'7F;
+
+dwr = IORQ & WR & dataport;
+drd = IORQ & RD & dataport;
+srd = IORQ & RD & statport;
+
+LE = dwr;
+LE.oe = 'b'1;
+
+/* WS also holds while ACK is high, so a byte written while the ESP32 is still acknowledging
+   the last one is not lost: RXF sets when the write ends and stays set after ACK goes low. */
+WS = (dwr # WS & !RXF # WS & ACK) & !RESET;
+WS.oe = 'b'1;
+
+RXF = (WS & !dwr # RXF & !ACK) & !RESET;
+RXF.oe = 'b'1;
+
+D0 = RXF;
+D0.oe = srd;
+D1 = TXF;
+D1.oe = srd;
+
+DATARD = drd;
+DATARD.oe = 'b'1;

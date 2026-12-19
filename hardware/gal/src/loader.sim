@@ -1,0 +1,86 @@
+%SIGNAL
+PIN   1 =  A14 
+PIN   2 =  A15 
+PIN  20 =  ARM 
+PIN   9 =  BOOTEN 
+PIN   7 =  DATARD 
+PIN  19 =  FULL 
+PIN  18 =  GOT 
+PIN   5 =  LOAD 
+PIN   3 = !MREQ 
+PIN  16 = !OE595 
+PIN   4 = !RD 
+PIN   8 = !RESET 
+PIN  14 =  ROMOFF 
+PIN  17 =  TXF 
+PIN   6 =  TXSET 
+PIN  15 = !WAIT 
+%END
+
+%FIELD
+%END
+
+%EQUATION
+ARM =>
+    ARM & !GOT
+  # !GOT & !TXSET
+
+ARM.oe  =>
+    1 
+
+FULL =>
+    GOT
+  # TXF
+
+FULL.oe  =>
+    1 
+
+GOT =>
+    DATARD & GOT
+  # DATARD & TXF
+  # !A14 & !A15 & BOOTEN & GOT & LOAD & !MREQ & !RD
+  # !A14 & !A15 & BOOTEN & LOAD & !MREQ & !RD & TXF
+
+GOT.oe  =>
+    1 
+
+OE595 =>
+    DATARD
+  # !A14 & !A15 & BOOTEN & LOAD & !MREQ & !RD
+
+OE595.oe  =>
+    1 
+
+ROMOFF =>
+    BOOTEN & LOAD
+
+ROMOFF.oe  =>
+    1 
+
+TXF =>
+    !GOT & RESET & TXF
+  # ARM & RESET & TXSET
+
+TXF.oe  =>
+    1 
+
+WAIT =>
+    1 
+
+WAIT.oe  =>
+    !A14 & !A15 & BOOTEN & !GOT & LOAD & !MREQ & !RD & !TXF
+
+feed =>
+    !A14 & !A15 & BOOTEN & LOAD & MREQ & RD
+
+feeding =>
+    BOOTEN & LOAD
+
+read =>
+    DATARD
+  # !A14 & !A15 & BOOTEN & LOAD & MREQ & RD
+
+romrd =>
+    !A14 & !A15 & MREQ & RD
+
+%END

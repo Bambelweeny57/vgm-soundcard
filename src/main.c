@@ -1,4 +1,4 @@
-// Mounts the SD card, describes every .vgm / .vgz file and plays them through the YM2151 emulation.
+// Mounts the SD card, describes every .vgm / .vgz file in its root folder and plays them in turn.
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,15 +70,15 @@ static void print_gd3(const uint8_t *vgm, size_t size)
     }
 }
 
-// Prints what is in a VGM file. Returns true if it uses SegaPCM.
-static bool describe(const char *path)
+// Prints what is in a VGM file.
+static void describe(const char *path)
 {
     int64_t t = esp_timer_get_time();
     size_t size;
     uint8_t *vgm = vgm_load(path, &size);
     if (!vgm) {
         printf("%s: not a VGM file, or damaged\n", path);
-        return false;
+        return;
     }
     printf("%s: %u bytes unpacked in %lld ms\n", path, (unsigned)size, (esp_timer_get_time() - t) / 1000);
     uint32_t ver = u32(vgm + 8), samples = u32(vgm + 0x18), loop = u32(vgm + 0x20);
@@ -95,31 +95,25 @@ static bool describe(const char *path)
         if (chips[i].at + 4 <= data && u32(vgm + chips[i].at))
             printf("  %-7s %lu Hz\n", chips[i].name, (unsigned long)(u32(vgm + chips[i].at) & 0x3fffffff));
     print_gd3(vgm, size);
-    bool pcm = 0x38 + 4 <= data && u32(vgm + 0x38);
     free(vgm);
-    return pcm;
 }
 
 #define MAX_FILES 32
 static char *names[MAX_FILES];
-static bool has_pcm[MAX_FILES];
 
 static void play_task(void *arg)
 {
     int count = (int)(intptr_t)arg;
     for (;;)
-        for (int pass = 1; pass >= 0; pass--) // tunes with SegaPCM first (After Burner, for testing), then YM2151-only
-            for (int i = 0; i < count; i++) {
-                if (has_pcm[i] != pass)
-                    continue;
-                size_t size;
-                uint8_t *vgm = vgm_load(names[i], &size);
-                if (!vgm)
-                    continue;
-                printf("\nNow playing %s\n", names[i]);
-                vgm_play(vgm, size, 1);
-                free(vgm);
-            }
+        for (int i = 0; i < count; i++) {
+            size_t size;
+            uint8_t *vgm = vgm_load(names[i], &size);
+            if (!vgm)
+                continue;
+            printf("\nNow playing %s\n", names[i]);
+            vgm_play(vgm, size, 1);
+            free(vgm);
+        }
 }
 
 void app_main(void)
@@ -140,7 +134,7 @@ void app_main(void)
         if (dot && (!strcasecmp(dot, ".vgm") || !strcasecmp(dot, ".vgz"))) {
             char path[300];
             snprintf(path, sizeof path, MOUNT "/%s", e->d_name);
-            has_pcm[found] = describe(path);
+            describe(path);
             names[found++] = strdup(path);
         }
     }

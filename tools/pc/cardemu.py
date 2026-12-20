@@ -87,8 +87,9 @@ class Tune:
         self.wave = ctypes.c_void_p()
         if winmm.waveOutOpen(ctypes.byref(self.wave), 0xFFFFFFFF, ctypes.byref(fmt), 0, 0, 0):
             raise RuntimeError("can't open the sound output at %d Hz" % self.rate)
-        if MUTE:
-            winmm.waveOutSetVolume(self.wave, 0)
+        # Windows keeps this volume for Python in the Volume Mixer, so a muted test run
+        # would leave every later run silent: always set it, to 0 or full.
+        winmm.waveOutSetVolume(self.wave, 0 if MUTE else 0xFFFFFFFF)
         self.thread = threading.Thread(target=self._play, daemon=True)
         self.thread.start()
 

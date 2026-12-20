@@ -99,7 +99,7 @@ Some of these boards have an XMC flash chip (ID 20 70 18) that the IDF 5.2.1 boo
 
 - [x] YM2151, SegaPCM, YM2612 + SN76489, YM2203, YM2610
 - [x] Chips chosen per tune, and split over both cores
-- [ ] A ZX Spectrum as the controller, through its expansion bus (74LVC245 / 74HCT245 level shifting, GAL decoding)
+- [ ] A ZX Spectrum as the controller, through its expansion bus: two GALs, a 74HCT573 and a 74HCT595 as a mailbox, 74HC4050s down to 3.3 V (design and schematic in [`hardware/`](hardware/README.md))
 - [ ] A carrier PCB for the ESP32-S3, the DAC and the SD board
 
 ## Credits and licence

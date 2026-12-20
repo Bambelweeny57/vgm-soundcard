@@ -115,8 +115,8 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       of pieces (`rom_map`), not copied: the header's ROM size can be 16 MB. SSG at 0.19 (ymfm's 2/3,
       MAME's Neo Geo 0.28 vs 0.98 FM). Load: core 1 ~29%, core 0 ~69%. Metal Slug Stage 1 (2.4 MB)
       takes 3 s to unpack. Most of Metal Slug's music is ADPCM samples.
-- [ ] Spectrum interface (branch `spectrum-interface`, not built yet). Full design in
-      `hardware/README.md`; GAL sources and tests in `hardware/gal/`. Agreed with the user:
+- [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and
+      tests in `hardware/gal/`, schematic in `hardware/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that
       feeds the Z80 instructions (`LD (HL),n` / `INC HL`) through U4 with the ROM off and /WAIT,
       so the card copies a program from SD into the Spectrum's RAM and runs it (the user's idea:
@@ -124,10 +124,22 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       pass-through, all through-hole DIP in sockets, pads for the DAC and the 3.3 V SD board
       (SD: 3V3 CS MOSI CLK MISO GND, square pad first, own 10k pull-ups; DAC: SCK BCK DIN LCK GND
       VIN, its SCK jumper grounds SCK). Ports 0x3F data, 0x7F status (D0 busy, D1 reply), fully
-      decoded. Two GAL22V10 (user has loads), 74HCT573 (has), 74HCT595 (checking), 2x 74HC4050
-      (due Tue 2026-12-22; CD4049 inverting fallback), BC547 + BC327 for /ROMCS (680 R on a 48K:
-      ~7 mA), Schottky from Spectrum 5 V to the ESP32 5V pin. KiCad 10.0.5 (kicad-cli) next:
-      schematic then PCB; ESP32 header rows taken as 25.4 mm apart ("11 pins wide"), unconfirmed.
+      decoded. Two GAL22V10 (user has loads), 74HCT573 (has), 74HC595 (bought 2026-12-20; HCT595
+      in the new year: HC works but is out of spec with 3.3 V inputs), 2x 74HC4050 (due Tue
+      2026-12-22), BC547 + BC327 for /ROMCS (680 R on a 48K: ~7 mA), Schottky from Spectrum 5 V
+      (edge A3) to the ESP32 5V pin. Test order agreed: Spectrum to card first (BOOT jumper off,
+      test program from TouchDuino), then replies, then the loader.
+      KiCad 10.0.5 (kicad-cli). Schematic done 2026-12-20: made by gen_schematic.py,
+      check_netlist.py checks every pin against its table; edit in KiCad from now on. PCB next.
+      2026-12-20: pins put back in plain order (D0-D7 on GPIO 4-7, 15-18 = P1 pins 4-11; DAC and
+      SD on P2, so the firmware needs a build option for the card) and the schematic regenerated
+      (KiCad had never saved it). A stripboard layout was tried and dropped (too many wires: the
+      4050s mix inputs and outputs on both sides). An Interface 2 style EPROM instead of the
+      loader was considered and dropped: the user wants the loader (program on the SD card).
+      Next: stage 1 on the user's plug-in breadboard (`hardware/breadboard.md`: U1, U3, U5, U6,
+      ESP32 on its own USB), then replies (U2, U4), then the loader; PCB once those work.
+      ESP32 board (YD-ESP32-S3 type): rows 25.4 mm apart, 22 pins over 53.34 mm, board
+      27.94 x 63.5 mm, antenna past the 3V3 end (user's dimension drawing images/d-1.jpg).
       WinCUPL's csim fails here ("could not open: &.abs"): use `hardware/gal/tools/galsim.py`.
 
 ## Folders

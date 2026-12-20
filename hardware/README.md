@@ -6,7 +6,8 @@ Spectrum talks to the card through two I/O ports. When the Spectrum is switched 
 card can load a program from the SD card into the Spectrum's RAM and start it, so the card
 needs no tape and holds its own software (like a divMMC, but with no RAM or ROM on the card).
 
-Status: design only (GAL logic written and simulated, schematic next). Nothing built yet.
+Status: design only (GAL logic written and simulated, schematic done; stage 1 on a breadboard next, see `breadboard.md`, then the PCB). Nothing
+built yet.
 
 First board: all through-hole, DIP chips in sockets, no pass-through connector.
 
@@ -115,21 +116,26 @@ python ..\tools\galsim.py mailbox
 
 ## ESP32-S3 pins
 
-| GPIO | Signal | Notes |
-|------|--------|-------|
-| 4, 5, 6 | DAC BCK, LCK, DIN | as now |
-| 10, 11, 12, 13 | SD CS, MOSI, CLK, MISO | as now |
-| 7, 8, 9, 14, 15, 16, 17, 18 | D0-D7 in, from U3 via U5/U6 | |
-| 1 | RXF in (via U5) | |
-| 2 | FULL in (via U5) | |
-| 21 | /RESET in (via U6) | |
-| 38, 39, 40 | SER, SRCLK, RCLK out (U4) | 10k pull-downs |
-| 41 | ACK out (U1) | 10k pull-down |
-| 42 | TXSET out (U2) | 10k pull-down |
-| 47 | LOAD out (U2) | 10k pull-up to 3V3 (on at power-on) |
-| 48 | LED | as now |
-| 0 | BOOT button | as now |
-| 3, 19, 20, 45, 46 | spare | 3, 45, 46 are strapping pins; 19, 20 are the OTG USB |
+All the logic is on header P1, in order down the header, and the DAC and SD card are on P2.
+
+| GPIO | P1 pin | Signal | Notes |
+|------|--------|--------|-------|
+| 4, 5, 6, 7, 15, 16, 17, 18 | 4-11 | D0-D7 in, from U3 via U5/U6 | |
+| 8 | 12 | RXF in (via U6) | |
+| 3 | 13 | SER out (U4) | 10k pull-down; strapping pin |
+| 46 | 14 | ACK out (U1) | 10k pull-down; strapping pin |
+| 9 | 15 | FULL in (via U6) | |
+| 10 | 16 | /RESET in (via U6) | |
+| 11 | 17 | TXSET out (U2) | 10k pull-down |
+| 12 | 18 | LOAD out (U2) | 10k pull-up to 3V3 (on at power-on) |
+| 13, 14 | 19, 20 | RCLK, SRCLK out (U4) | 10k pull-downs |
+| 1, 2, 42 | P2 | DAC BCK, DIN, LCK | the breadboard uses 4, 6, 5 |
+| 41, 40, 39, 38 | P2 | SD CLK, MISO, CS, MOSI | the breadboard uses 12, 13, 10, 11 |
+| 48 | | LED | as now |
+| 0 | | BOOT button | as now |
+| 21, 47 | | spare | 45 is a strapping pin, 19 and 20 the OTG USB, 35-37 the PSRAM |
+
+The firmware needs a build option for the card's pins; the breadboard keeps its own.
 
 ESP32 outputs only ever have pull resistors to 3V3 or GND, never to 5 V. 3.3 V is enough for
 the GAL and HCT inputs (TTL levels).
@@ -146,9 +152,9 @@ does no harm.
 
 ## Power
 
-- Spectrum +5 V (edge B3) supplies the GALs, U3 and U4, and the ESP32 board's 5V pin through a
-  Schottky diode (1N5817 or 1N5819), so a USB cable plugged into the ESP32 can't feed the
-  Spectrum. Leave the ESP32 board's IN-OUT pads open (5V pin is an input).
+- Spectrum +5 V (edge pin A3, underside) supplies the GALs, U3 and U4, and the ESP32 board's
+  5V pin through a Schottky diode (1N5817 or 1N5819), so a USB cable plugged into the ESP32
+  can't feed the Spectrum. Leave the ESP32 board's IN-OUT pads open (5V pin is an input).
 - The ESP32 board's 3V3 supplies U5, U6 (74HC4050 at 3.3 V; their inputs may go to 5 V), the DAC
   and the SD board.
 - 100 nF across every chip.
@@ -200,3 +206,16 @@ Seen from the back of the Spectrum. A = underside (solder side), B = top (compon
 
 (Checked against the Issue 3B schematic. The 128 and +2 add signals on some of the NC and
 voltage pins; this card uses none of them.)
+
+## Schematic (`kicad/`)
+
+KiCad 10 project `kicad/vgm-soundcard.kicad_pro`, one A3 sheet; a PDF copy is next to it.
+The first version was made by `kicad/gen_schematic.py` from a connection table that follows
+this README: every pin has a short wire and a net label, power symbol or no-connect flag.
+`kicad/check_netlist.py` exports the netlist with kicad-cli and checks every pin against that
+table (272 pins, all right; ERC: no errors or warnings). From now on the schematic is edited in
+KiCad, so don't run the generator again (it would overwrite the edits); the check still works
+as long as the table is kept up to date.
+
+The GAL22V10 symbol is in the project library `kicad/vgm_soundcard.kicad_sym`. J1 (the edge
+socket) has no footprint yet: it depends on the socket bought.

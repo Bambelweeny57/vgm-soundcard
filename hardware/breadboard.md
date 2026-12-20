@@ -8,6 +8,9 @@ program is loaded from TouchDuino. No U2, no 595, no loader yet: the Spectrum's 
 Chips: U1 (GAL22V10 programmed with `gal/src/mailbox.jed`), U3 (74HCT573), U5 and U6 (74HC4050).
 Pin numbers are the chips' own (pin 1 by the notch, counting down one side and up the other).
 
+**Unplug the DAC and SD boards from the ESP32 first.** The standalone player has them on GPIO
+4-6 and 10-13, which the card uses for D0-D2 and /RESET.
+
 **Switch the Spectrum off while wiring.** The ESP32 runs from its own USB cable for now: don't
 join the Spectrum's +5V to the ESP32's 5V pin (the card will use a diode for that).
 
@@ -80,3 +83,28 @@ pin 11), and D0 and D1 to two places each (U3 and U1): use a breadboard row to s
 - No 5 V on any ESP32 pin: only the 4050 outputs and GND go to it.
 - U5 and U6 run from 3V3, U1 and U3 from 5 V.
 - The ESP32's GND and the Spectrum's 0V are joined.
+
+## Testing
+
+1. Flash the test firmware with the ESP32 on its own USB, and nothing from the Spectrum connected:
+   `pio run -e spectrum -t upload --upload-port COM12`, then `pio device monitor -p COM12`.
+   It prints `VGM sound card, Spectrum stage 1: mailbox test` and the levels of RXF, FULL and
+   /RESET. While the Spectrum is off they can read anything, and it may print `Spectrum reset`.
+2. Switch the Spectrum on and load `spectrum/mailbox_test.tap` from TouchDuino (`LOAD ""`).
+   The monitor prints `Spectrum reset` as the Spectrum starts, and the Spectrum shows
+   `Port 7F: xx  busy no  reply no`. The hex value xx changes on its own: D2-D7 aren't driven
+   by anything, so only busy (D0) and reply (D1) mean something.
+3. Press a key: the Spectrum shows `Sent: 61 "a"` and the monitor shows `0x61  97  'a'`.
+4. Press ENTER: the Spectrum sends 65536 bytes 0, 1, ..., 255, 0, ... as fast as the card takes
+   them and shows how many frames (1/50 s) that took. The monitor shows the first 16 bytes, then
+   `Run of 65536 bytes in ... ms (... bytes/s), 0 out of sequence`.
+
+What goes wrong, and where to look:
+
+| You see | Check |
+|---------|-------|
+| `busy yes` all the time, and keys say `Card busy: byte not sent` | RXF stuck high: ACK (GPIO 46 to U1 pin 14), or the ESP32 isn't running the test firmware |
+| `reply yes`, or busy and reply flicker | U1 isn't driving D0 and D1: its pins 1-11, pin 15 to GND, and whether it is programmed |
+| The monitor prints `RXF stayed high after ACK` | ACK: GPIO 46 to U1 pin 14 |
+| Bytes arrive with some bits wrong, or `out of sequence` counts | D0-D7 between the Spectrum, U3, U5/U6 and the ESP32 |
+| Nothing arrives, and `busy no` | LE (U1 pin 16 to U3 pin 11), RXF (U1 pin 17, U6 pin 7, U6 pin 6, GPIO 8) |

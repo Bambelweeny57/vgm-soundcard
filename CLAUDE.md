@@ -150,6 +150,16 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       ESP32 board (YD-ESP32-S3 type): rows 25.4 mm apart, 22 pins over 53.34 mm, board
       27.94 x 63.5 mm, antenna past the 3V3 end (user's dimension drawing images/d-1.jpg).
       WinCUPL's csim fails here ("could not open: &.abs"): use `hardware/gal/tools/galsim.py`.
+      Two firmwares (user's wish 2026-12-20): `esp32s3` = the standalone player, left as it is
+      (default_envs, so plain `pio run` / upload touch only it); `spectrum` = the Spectrum card,
+      `pio run -e spectrum`, sources in src/spectrum/ (card.h has the card's pins), chosen in
+      src/CMakeLists.txt by VGM_CARD from `board_build.cmake_extra_args`. Later maybe cards for
+      other computers with their own menu programs, added the same way. For now `spectrum` is the
+      stage 1 mailbox test (mailbox_test.c: core 1 polls RXF and handshakes ACK, core 0 prints);
+      its Spectrum side is spectrum/mailbox_test.asm (sjasmplus, run in that folder, writes
+      mailbox_test.tap with a BASIC autorun loader; EMPTYTAP is needed because SAVETAP appends).
+      Ran in ZEsarUX 48K (no card): it works, though the floating bus makes port 0x7F random there.
+      Test steps in hardware/breadboard.md "Testing".
 
 ## Folders
 - `images/`: the user's photos for Claude to look at. Git-ignored (phone photos can hold location data).

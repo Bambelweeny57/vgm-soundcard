@@ -38,7 +38,9 @@ EDGE_PIN1_LEFT = False      # seen from behind the Spectrum, position 1 (A14/A15
 # footprint's own origin (pin 1 for DIPs and headers)
 # every part except the DAC and SD boards sits on the 0.1" grid of J1's pads (x = 0.47 + n * 2.54)
 PLACE = {
-    "J1": (50, 0, 0),           # the edge socket, centred on the board's top edge
+    # the edge socket, 12.7 mm left of centre: seen from behind the Spectrum that moves the card
+    # away from the 9V socket (only ~10 mm past the slot in the case) towards MIC/EAR (~32 mm)
+    "J1": (37.3, 0, 0),
     # row 1, by the edge (position 1 is on the right): U2 under /ROMCS and /WAIT, U1 under
     # A0-A7 and the control lines, U3 under the data bus. Lying across, pin 1 at the bottom left.
     "U2": (5.55, 22.86, 90), "U1": (38.57, 22.86, 90), "U3": (71.59, 22.86, 90),

@@ -225,6 +225,12 @@ with its PCB: the straddle-mount edge socket J1 sits on the board's top edge, wi
 (Spectrum top side) on the top copper and the A row on the bottom copper. Position 1
 (A14/A15) is on the right, seen from behind the Spectrum.
 
+J1 is 12.7 mm left of the board's centre, so seen from behind the Spectrum the card sits
+off-centre towards MIC/EAR: the 9V socket is only about 10 mm past the edge of the case's
+expansion slot, MIC is about 32 mm past the other end. Checked against the Issue 3B board
+(`zxspectrum_issue3b`): the card ends about 9 mm short of the 9V socket and 8.5 mm short of
+MIC.
+
 ![PCB, top](kicad/vgm-soundcard-top.png)
 
 Layout, from the edge back:
@@ -240,22 +246,28 @@ Layout, from the edge back:
 - Every part except the DAC and SD boards is on the 0.1" grid of the edge connector's pads.
 
 Rules: tracks 0.3 mm, power (+5V, GND, +3V3, ESP_5V) 0.6 mm, clearance 0.3 mm everywhere; no
-vias within 9.5 mm of the board edge along the connector; GND poured on both sides and stitched
-with vias on a 5 mm grid.
+vias within 9.5 mm of the board edge along the connector, no copper within 0.5 mm of any
+edge; GND poured on both sides and stitched with vias on a 5 mm grid. Freerouting necks the
+odd track down to 0.225 mm between pins (minimum allowed: 0.2 mm).
 
 Made by scripts, run with KiCad's Python (`C:/Program Files/KiCad/10.0/bin/python.exe`):
 1. `gen_pcb.py` builds the board from the schematic's netlist with the parts where its PLACE
    table says, writes the project footprint library `vgm_soundcard.pretty` (edge socket, DAC
    and SD boards) and renders `vgm-soundcard-top.png`.
-2. `route_pcb.py` sets the net classes, routes with Freerouting (needs Java 25), squares off
-   any track that doubles back, pours GND, adds the stitching vias, runs DRC and renders both
-   sides. `--tracks-from other.kicad_pcb` copies an earlier routing instead, after changes
-   that move no pads.
+2. `route_pcb.py` sets the net classes, draws a short straight stub down from every edge
+   connector pad (so the tracks leave it straight and side by side), routes with Freerouting
+   (needs Java 25), then tidies the result: trims stub ends the router didn't use, squares off
+   tracks that double back, straightens staircases into one straight or one straight-plus-45
+   run where clearance allows, and cuts square corners to 45 degrees. Then it pours GND, adds
+   the stitching vias, runs DRC and renders both sides. `--tracks-from other.kicad_pcb`
+   copies an earlier routing instead, after changes that move no pads.
 3. `export_fab.py` writes the Gerber and drill files and zips them:
    `kicad/fab/vgm-soundcard-gerbers.zip`.
 
-DRC: no errors; only three small GND fill islands on pads that also have a track. The board
+DRC: no errors; only a few small GND fill islands on pads that also have a track. The board
 matches the schematic (KiCad's parity check is clean).
 
 Before ordering: check the edge socket bought against the footprint (pad pitch and the gap for
-a 1.6 mm board), and print the top layer 1:1 to check the ESP32, DAC and SD boards against it.
+a 1.6 mm board; position 28 is only 3 mm from the board's left edge, so the socket's end, and
+any mounting ears, may stick out past it), and print the top layer 1:1 to check the ESP32, DAC
+and SD boards against it.

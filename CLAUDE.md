@@ -130,14 +130,23 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       (edge A3) to the ESP32 5V pin. Test order agreed: Spectrum to card first (BOOT jumper off,
       test program from TouchDuino), then replies, then the loader.
       KiCad 10.0.5 (kicad-cli). Schematic done 2026-12-20: made by gen_schematic.py,
-      check_netlist.py checks every pin against its table; edit in KiCad from now on. PCB next.
+      check_netlist.py checks every pin against its table; change the table and regenerate
+      (the generator overwrites the schematic).
       2026-12-20: pins put back in plain order (D0-D7 on GPIO 4-7, 15-18 = P1 pins 4-11; DAC and
       SD on P2, so the firmware needs a build option for the card) and the schematic regenerated
       (KiCad had never saved it). A stripboard layout was tried and dropped (too many wires: the
       4050s mix inputs and outputs on both sides). An Interface 2 style EPROM instead of the
       loader was considered and dropped: the user wants the loader (program on the SD card).
       Next: stage 1 on the user's plug-in breadboard (`hardware/breadboard.md`: U1, U3, U5, U6,
-      ESP32 on its own USB), then replies (U2, U4), then the loader; PCB once those work.
+      ESP32 on its own USB), then replies (U2, U4), then the loader; PCB order once those work.
+      PCB laid out and routed 2026-12-20 with the user (hardware/README.md "PCB"): gen_pcb.py
+      (placement table, user moved parts in KiCad and it was read back), route_pcb.py
+      (Freerouting 2.6 needs Java 25: portable JRE in D:/Github/Tools/jre25, jar in
+      D:/Github/Tools/freerouting), export_fab.py (Gerbers zip in kicad/fab). User's wishes:
+      0.3 mm clearance, no vias by the edge connector, parts on the 0.1" grid, C3's label above.
+      The approved routing is in the committed board: after placement-only changes that move no
+      pads use `route_pcb.py --tracks-from <saved copy>` instead of rerouting. The user's chips:
+      SN74HC595N (arrived 2026-12-20).
       ESP32 board (YD-ESP32-S3 type): rows 25.4 mm apart, 22 pins over 53.34 mm, board
       27.94 x 63.5 mm, antenna past the 3V3 end (user's dimension drawing images/d-1.jpg).
       WinCUPL's csim fails here ("could not open: &.abs"): use `hardware/gal/tools/galsim.py`.

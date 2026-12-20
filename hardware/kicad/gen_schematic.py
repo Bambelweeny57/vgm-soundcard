@@ -40,20 +40,24 @@ def fmt(v):
 FP_R = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 FP_C = "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm"
 FP_CP = "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm"
-FP_TO92 = "Package_TO_SOT_THT:TO-92_Inline"
+FP_TO92 = "Package_TO_SOT_THT:TO-92_Inline_Wide"   # 2.54 mm pin spacing, room for 0.3 mm clearance
 FP_HDR6 = "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical"
 FP_SOCK22 = "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical"
+# drawn by gen_pcb.py, in the project library vgm_soundcard.pretty
+FP_EDGE = "vgm_soundcard:Spectrum_Edge_2x28_Straddle"
+FP_DAC = "vgm_soundcard:PCM5102_Module"
+FP_SD = "vgm_soundcard:MicroSD_Module_3V3"
 
 PARTS = {
-    "J1": ("Connector_Generic:Conn_02x28_Row_Letter_First", "Spectrum edge", "", (18, 42)),
+    "J1": ("Connector_Generic:Conn_02x28_Row_Letter_First", "Spectrum edge", FP_EDGE, (18, 42)),
     "U1": (PROJECT_LIB + ":GAL22V10", "GAL22V10 mailbox", "Package_DIP:DIP-24_W7.62mm_Socket_LongPads", (52, 30)),
     "U2": (PROJECT_LIB + ":GAL22V10", "GAL22V10 loader", "Package_DIP:DIP-24_W7.62mm_Socket_LongPads", (52, 66)),
     "U3": ("74xx:74LS573", "74HCT573", "Package_DIP:DIP-20_W7.62mm_Socket_LongPads", (86, 30)),
     "U4": ("74xx:74HC595", "74HCT595", "Package_DIP:DIP-16_W7.62mm_Socket_LongPads", (86, 66)),
     "J2": ("Connector_Generic:Conn_01x22", "ESP32 P1", FP_SOCK22, (158, 30)),
     "J3": ("Connector_Generic:Conn_01x22", "ESP32 P2", FP_SOCK22, (158, 66)),
-    "J4": ("Connector_Generic:Conn_01x06", "PCM5102 DAC", FP_HDR6, (130, 92)),
-    "J5": ("Connector_Generic:Conn_01x06", "microSD 3.3V", FP_HDR6, (158, 92)),
+    "J4": ("Connector_Generic:Conn_01x06", "PCM5102 DAC", FP_DAC, (130, 92)),
+    "J5": ("Connector_Generic:Conn_01x06", "microSD 3.3V", FP_SD, (158, 92)),
     "Q1": ("Transistor_BJT:BC327", "BC327", FP_TO92, (22, 92)),
     "Q2": ("Transistor_BJT:BC547", "BC547", FP_TO92, (22, 104)),
     "R1": ("Device:R", "2.2k", FP_R, (12, 100)),

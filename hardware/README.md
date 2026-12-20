@@ -6,8 +6,8 @@ Spectrum talks to the card through two I/O ports. When the Spectrum is switched 
 card can load a program from the SD card into the Spectrum's RAM and start it, so the card
 needs no tape and holds its own software (like a divMMC, but with no RAM or ROM on the card).
 
-Status: design only (GAL logic written and simulated, schematic done; stage 1 on a breadboard next, see `breadboard.md`, then the PCB). Nothing
-built yet.
+Status: design only. GAL logic written and simulated, schematic done, PCB laid out and routed
+(not ordered yet). Stage 1 on a breadboard next, see `breadboard.md`. Nothing built yet.
 
 First board: all through-hole, DIP chips in sockets, no pass-through connector.
 
@@ -175,7 +175,7 @@ does no harm.
 | | 100 nF ceramic | 6 |
 | | 10 µF electrolytic (5 V and 3V3) | 2 |
 | | DIP sockets: 2x 24 (narrow, 0.3"), 1x 20, 3x 16 | 6 |
-| | 2x28 edge socket, 2.54 mm, key at pin 5 | 1 |
+| | 2x28 edge socket, 2.54 mm, straddle mount for a 1.6 mm board, key at pin 5 | 1 |
 | | 2x 22-pin female headers for the ESP32 board | 2 |
 | | 2-pin header + jumper (BOOT: fitted = load the program at reset) | 1 |
 | | PCM5102 DAC board, 3.3 V microSD board | 1 each |
@@ -210,12 +210,52 @@ voltage pins; this card uses none of them.)
 ## Schematic (`kicad/`)
 
 KiCad 10 project `kicad/vgm-soundcard.kicad_pro`, one A3 sheet; a PDF copy is next to it.
-The first version was made by `kicad/gen_schematic.py` from a connection table that follows
-this README: every pin has a short wire and a net label, power symbol or no-connect flag.
-`kicad/check_netlist.py` exports the netlist with kicad-cli and checks every pin against that
-table (272 pins, all right; ERC: no errors or warnings). From now on the schematic is edited in
-KiCad, so don't run the generator again (it would overwrite the edits); the check still works
-as long as the table is kept up to date.
+It is made by `kicad/gen_schematic.py` from a connection table that follows this README: every
+pin has a short wire and a net label, power symbol or no-connect flag. `kicad/check_netlist.py`
+exports the netlist with kicad-cli and checks every pin against that table (272 pins, all
+right; ERC: no errors or warnings). The generator overwrites the schematic, so change the table
+and run it again rather than editing the schematic in KiCad.
 
-The GAL22V10 symbol is in the project library `kicad/vgm_soundcard.kicad_sym`. J1 (the edge
-socket) has no footprint yet: it depends on the socket bought.
+The GAL22V10 symbol is in the project library `kicad/vgm_soundcard.kicad_sym`.
+
+## PCB (`kicad/`)
+
+100 x 90 mm, two layers, all through-hole. The board lies flat behind the Spectrum, in line
+with its PCB: the straddle-mount edge socket J1 sits on the board's top edge, with the B row
+(Spectrum top side) on the top copper and the A row on the bottom copper. Position 1
+(A14/A15) is on the right, seen from behind the Spectrum.
+
+![PCB, top](kicad/vgm-soundcard-top.png)
+
+Layout, from the edge back:
+- U2, U1, U3 (GALs and the 573) along the edge, each under the signals it uses: U2 under
+  /ROMCS and /WAIT, U1 under the address and control lines, U3 under the data bus.
+- U5, U6 (4050s) and U4 (595) in a second row, above the ESP32's logic pins; Q1, Q2, the BOOT
+  jumper and their resistors on the left.
+- The ESP32-S3 board on two 22-pin female headers at the back right, USB-C sockets at the right
+  edge; three of the pull resistors sit under it (it stands clear on its headers).
+- The microSD board on the left, card slot out of the left edge; the PCM5102 DAC at the back
+  left, its jack out of the back edge. Both are drawn as the whole module (outline, pin names,
+  overhangs), from their measured sizes.
+- Every part except the DAC and SD boards is on the 0.1" grid of the edge connector's pads.
+
+Rules: tracks 0.3 mm, power (+5V, GND, +3V3, ESP_5V) 0.6 mm, clearance 0.3 mm everywhere; no
+vias within 9.5 mm of the board edge along the connector; GND poured on both sides and stitched
+with vias on a 5 mm grid.
+
+Made by scripts, run with KiCad's Python (`C:/Program Files/KiCad/10.0/bin/python.exe`):
+1. `gen_pcb.py` builds the board from the schematic's netlist with the parts where its PLACE
+   table says, writes the project footprint library `vgm_soundcard.pretty` (edge socket, DAC
+   and SD boards) and renders `vgm-soundcard-top.png`.
+2. `route_pcb.py` sets the net classes, routes with Freerouting (needs Java 25), squares off
+   any track that doubles back, pours GND, adds the stitching vias, runs DRC and renders both
+   sides. `--tracks-from other.kicad_pcb` copies an earlier routing instead, after changes
+   that move no pads.
+3. `export_fab.py` writes the Gerber and drill files and zips them:
+   `kicad/fab/vgm-soundcard-gerbers.zip`.
+
+DRC: no errors; only three small GND fill islands on pads that also have a track. The board
+matches the schematic (KiCad's parity check is clean).
+
+Before ordering: check the edge socket bought against the footprint (pad pitch and the gap for
+a 1.6 mm board), and print the top layer 1:1 to check the ESP32, DAC and SD boards against it.

@@ -86,18 +86,22 @@ The engine (`src/engine.h`, `src/engine.cpp`) doesn't depend on the ESP32. `tool
 
 ## Building
 
-[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are two firmwares for the same board:
+[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are three firmwares for the same board:
 
 - `esp32s3` (the default): the standalone player described above.
-- `spectrum`: the card driven by a ZX Spectrum ([`hardware/`](hardware/README.md)), with its own pins and its own sources in `src/spectrum/`. For now it is the stage 1 mailbox test. Its Spectrum side is in [`spectrum/`](spectrum/).
+- `spectrum`: the card driven by a ZX Spectrum ([`hardware/`](hardware/README.md)). It answers the menu's commands ([`spectrum/PROTOCOL.md`](spectrum/PROTOCOL.md)), plays the tunes with the same player, and loads the menu into the Spectrum at power-on and reset. The menu is built in; a `spectrum.bin` in the SD card's top folder is loaded instead, if there is one. Not tried on hardware yet.
+- `spectrum_test`: the card's stage 1 mailbox test for the breadboard ([`hardware/breadboard.md`](hardware/breadboard.md)).
+
+The Spectrum card's sources, pins and build list are in `src/spectrum/`, and its Spectrum side (the menu, the test program) in [`spectrum/`](spectrum/).
 
 ```
 pio run
 pio run -t upload --upload-port COM12
 pio run -e spectrum -t upload --upload-port COM12
+pio run -e spectrum_test -t upload --upload-port COM12
 ```
 
-`src/CMakeLists.txt` picks the sources from `VGM_CARD`, which `platformio.ini` sets for each env. Cards for other computers can be added the same way.
+`platformio.ini` sets `VGM_CARD` for each card's env, and `src/CMakeLists.txt` then takes that card's sources from `src/<card>/card.cmake`. Cards for other computers can be added the same way, each in its own folder.
 
 The Spectrum card can also be tried without any hardware: `tools/pc/cardemu.py` runs it on the PC, with ZEsarUX as the Spectrum, the card's menu ([`spectrum/menu.asm`](spectrum/menu.asm), commands in [`spectrum/PROTOCOL.md`](spectrum/PROTOCOL.md)) and the tunes through the PC's speakers. See [tools/pc/README.md](tools/pc/README.md).
 

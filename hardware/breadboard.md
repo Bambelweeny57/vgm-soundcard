@@ -87,7 +87,7 @@ pin 11), and D0 and D1 to two places each (U3 and U1): use a breadboard row to s
 ## Testing
 
 1. Flash the test firmware with the ESP32 on its own USB, and nothing from the Spectrum connected:
-   `pio run -e spectrum -t upload --upload-port COM12`, then `pio device monitor -p COM12`.
+   `pio run -e spectrum_test -t upload --upload-port COM12`, then `pio device monitor -p COM12`.
    It prints `VGM sound card, Spectrum stage 1: mailbox test` and the levels of RXF, FULL and
    /RESET. While the Spectrum is off they can read anything, and it may print `Spectrum reset`.
 2. Switch the Spectrum on and load `spectrum/mailbox_test.tap` from TouchDuino (`LOAD ""`).

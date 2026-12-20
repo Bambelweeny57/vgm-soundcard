@@ -130,6 +130,10 @@ struct timed_part : vgm::part {
     }
 };
 
+volatile bool vgm_stop;
+volatile uint32_t vgm_played;
+void (*vgm_started)(bool ok, const char *chips);
+
 static timed_part *parts[2];
 static SemaphoreHandle_t go, done;
 
@@ -167,6 +171,8 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
         a.stop();
         b.stop();
         printf("Nothing this player can play in this file\n");
+        if (vgm_started)
+            vgm_started(false, "");
         return false;
     }
     a.busy = b.busy = 0;
@@ -174,6 +180,9 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
     i2s_start(rate);
     char chips[80];
     printf("%s, output %lu Hz, on both cores\n", a.hd.chips(chips, sizeof chips), (unsigned long)rate);
+    vgm_played = 0;
+    if (vgm_started)
+        vgm_started(true, chips);
 
     static int16_t buf[2 * FRAMES];
     static biquad lp;
@@ -206,6 +215,9 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
             }
         }
         frames += FRAMES;
+        vgm_played = frames / rate;
+        if (vgm_stop)
+            break;
         size_t written;
         i2s_channel_write(tx, buf, sizeof buf, &written, portMAX_DELAY);
         int button = boot_button();

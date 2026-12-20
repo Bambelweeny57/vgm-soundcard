@@ -251,6 +251,14 @@ recv_str:
     ret
 
 hello:
+    ld b, 0                     ; first read anything left in the card's reply latch: with the
+.drain:                         ; BOOT jumper off it can hold the loader's unused first byte
+    in a, (STATUS)
+    and 2
+    jr z, .say
+    in a, (DATA)
+    djnz .drain
+.say:
     ld a, 'H'
     call send
     ret c

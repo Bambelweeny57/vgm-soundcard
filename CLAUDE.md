@@ -150,12 +150,22 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       ESP32 board (YD-ESP32-S3 type): rows 25.4 mm apart, 22 pins over 53.34 mm, board
       27.94 x 63.5 mm, antenna past the 3V3 end (user's dimension drawing images/d-1.jpg).
       WinCUPL's csim fails here ("could not open: &.abs"): use `hardware/gal/tools/galsim.py`.
-      Two firmwares (user's wish 2026-12-20): `esp32s3` = the standalone player, left as it is
-      (default_envs, so plain `pio run` / upload touch only it); `spectrum` = the Spectrum card,
-      `pio run -e spectrum`, sources in src/spectrum/ (card.h has the card's pins), chosen in
-      src/CMakeLists.txt by VGM_CARD from `board_build.cmake_extra_args`. Later maybe cards for
-      other computers with their own menu programs, added the same way. For now `spectrum` is the
-      stage 1 mailbox test (mailbox_test.c: core 1 polls RXF and handshakes ACK, core 0 prints);
+      Separate firmwares (user's wish 2026-12-20): `esp32s3` = the standalone player, left as it
+      is (default_envs, so plain `pio run` / upload touch only it); `spectrum` = the Spectrum card;
+      `spectrum_test` = its stage 1 mailbox test. User's rule: anything Spectrum-specific lives in
+      src/spectrum/ (and spectrum/ for the Z80 side), not in shared files. `VGM_CARD` (from
+      `board_build.cmake_extra_args`) makes src/CMakeLists.txt include src/<card>/card.cmake,
+      which lists the card's sources, its pin file (CARD_PINS, included by board.h) and files to
+      build in; PlatformIO also needs `board_build.embed_files` for those. Later maybe cards for
+      other computers with their own menu programs, added the same way. The shared player
+      (vgmplay.cpp) has three hooks for cards, unused by the standalone: vgm_stop, vgm_played,
+      vgm_started. Card firmware (2026-12-20, not tried on hardware): src/spectrum/card.c (card
+      task on core 0: event queue of bytes / resets / tune ends, commands, folder listing, player
+      task on core 1, loader at boot and reset; menu.bin built in, /spectrum.bin on the SD card
+      instead if present) and mailbox.c (RXF interrupt reads and ACKs; replies shifted D7 first
+      into U4, RCLK only while FULL is low, TXSET pulse; /RESET interrupt raises LOAD at once;
+      loader feed with interrupts off in 256-byte stretches, 150 ms for the first byte = BOOT
+      jumper off). Stage 1 test (mailbox_test.c: core 1 polls RXF and handshakes ACK, core 0 prints);
       its Spectrum side is spectrum/mailbox_test.asm (sjasmplus, run in that folder, writes
       mailbox_test.tap with a BASIC autorun loader; EMPTYTAP is needed because SAVETAP appends).
       Ran in ZEsarUX 48K (no card): it works, though the floating bus makes port 0x7F random there.

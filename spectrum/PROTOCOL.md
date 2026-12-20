@@ -1,8 +1,8 @@
 # The card's commands (version 1)
 
 How the Spectrum's menu (`menu.asm`) talks to the card. The emulated card
-(`tools/pc/cardemu.py`) does all of this now; the real firmware (`pio run -e spectrum`) will do
-the same.
+(`tools/pc/cardemu.py`) and the card's firmware (`pio run -e spectrum`, `src/spectrum/card.c`)
+both do all of this.
 
 ## Bytes
 
@@ -16,6 +16,9 @@ recv:   in a,(0x7F) / and 2 / jr z,recv / in a,(0x3F)                ; D1 = 1: a
 A command is one letter, sometimes followed by a 16-bit number (low byte first). The card answers
 some commands with a reply of fixed form, which the Spectrum reads in full before it sends the next
 command. Use `IN A,(n)` to read: the emulated card puts its answers into A.
+
+Before `H` the menu reads any byte already waiting (D1 set): with the BOOT jumper off, the card's
+loader can leave its first byte in the reply latch, as nothing takes it.
 
 A **string** is a length byte, then that many characters, at most 32: plain ASCII (32-126), ready
 to print. The card shortens names and swaps other characters for `?`, so the Spectrum never has to.

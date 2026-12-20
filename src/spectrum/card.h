@@ -25,3 +25,8 @@
 #define PIN_SD_MISO 40
 #define PIN_SD_CS   39
 #define PIN_SD_MOSI 38
+
+// The same, as the player (src/vgmplay.cpp) names them
+#define I2S_BCK     PIN_I2S_BCK
+#define I2S_LCK     PIN_I2S_LCK
+#define I2S_DIN     PIN_I2S_DIN

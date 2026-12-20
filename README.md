@@ -86,10 +86,18 @@ The engine (`src/engine.h`, `src/engine.cpp`) doesn't depend on the ESP32. `tool
 
 ## Building
 
-[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1:
+[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are two firmwares for the same board:
 
-    pio run
-    pio run -t upload --upload-port COM12
+- `esp32s3` (the default): the standalone player described above.
+- `spectrum`: the card driven by a ZX Spectrum ([`hardware/`](hardware/README.md)), with its own pins and its own sources in `src/spectrum/`. For now it is the stage 1 mailbox test. Its Spectrum side is in [`spectrum/`](spectrum/).
+
+```
+pio run
+pio run -t upload --upload-port COM12
+pio run -e spectrum -t upload --upload-port COM12
+```
+
+`src/CMakeLists.txt` picks the sources from `VGM_CARD`, which `platformio.ini` sets for each env. Cards for other computers can be added the same way.
 
 Use your board's port in place of COM12: it's the USB-C socket for serial, which has a CH343 chip behind it.
 

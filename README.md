@@ -99,6 +99,8 @@ pio run -e spectrum -t upload --upload-port COM12
 
 `src/CMakeLists.txt` picks the sources from `VGM_CARD`, which `platformio.ini` sets for each env. Cards for other computers can be added the same way.
 
+The Spectrum card can also be tried without any hardware: `tools/pc/cardemu.py` runs it on the PC, with ZEsarUX as the Spectrum, the card's menu ([`spectrum/menu.asm`](spectrum/menu.asm), commands in [`spectrum/PROTOCOL.md`](spectrum/PROTOCOL.md)) and the tunes through the PC's speakers. See [tools/pc/README.md](tools/pc/README.md).
+
 Use your board's port in place of COM12: it's the USB-C socket for serial, which has a CH343 chip behind it.
 
 Some of these boards have an XMC flash chip (ID 20 70 18) that the IDF 5.2.1 bootloader doesn't recognise, so the board reboots for ever with "XMC flash startup fail". `tools/xmc_flash_fix.py` builds a patched copy of the bootloader's flash code for this project only, without changing the installed framework.

@@ -30,3 +30,41 @@ Results, first minute (or the whole tune if shorter):
   is that loud all through).
 - 2026-12-19, Neo Geo (YM2610), one part against two: no sample differs. Metal Slug Stage 1 peaks
   at 27777 (ADPCM alone 23476), Last Resort Stage 1 at 11120.
+
+## The emulated Spectrum card (`cardemu.py`)
+
+Runs the Spectrum card on the PC: [ZEsarUX](https://github.com/chernandezba/zesarux) is the
+Spectrum (a 128K), and the tunes play through the PC's speakers with the firmware's own engine.
+The card's loader, its menu (`spectrum/menu.asm`) and its commands
+([`spectrum/PROTOCOL.md`](../../spectrum/PROTOCOL.md)) all work as on the real card, with a
+folder of the PC as the SD card (the repo's `vgm/` unless `--sd` says otherwise).
+
+Needs `vgmstream.exe`, the engine as a stream, built like vgmrender:
+
+    zig c++ -O2 -std=c++17 -Icomponents/ymfm -Isrc -o build/pc/vgmstream.exe tools/pc/vgmstream.cpp src/engine.cpp components/ymfm/ymfm_opm.cpp components/ymfm/opm_engine.cpp components/ymfm/opn_engine.cpp components/ymfm/ymfm_ssg.cpp components/ymfm/ymfm_adpcm.cpp
+
+and the menu, assembled with sjasmplus in `spectrum/` (`sjasmplus menu.asm`). Then:
+
+    python tools/pc/cardemu.py
+
+ZEsarUX opens with the menu running: use it with the PC's keyboard (Q/A, ENTER, 0, SPACE; see
+PROTOCOL.md). Close ZEsarUX to stop. Reset it (ZEsarUX's menu, or F-key) and the card loads the
+menu again, as the real loader does. Other options:
+
+- `--no-loader`: as with the BOOT jumper off, the Spectrum starts on its own. `--tape x.tap` loads
+  a tape then.
+- `--bytes`: print the bytes that arrive and answer nothing, like the stage 1 firmware. With
+  `--no-loader --tape spectrum/mailbox_test.tap` this is the stage 1 test without the hardware.
+  Its 64K burst is slow here (each byte is a round trip to this program).
+- `--sd <folder>`, `--mute`, `--machine` (another 128K model), `--port` (ZRCP).
+
+How it works: ZEsarUX runs freely, and breakpoint actions inside it answer ports 0x3F and 0x7F
+(stopping it for each byte would halve its speed). The bytes the Spectrum sends go into ZEsarUX's
+user variables, and the replies into the 128's RAM bank 6, which nothing pages in; this program
+polls them over ZEsarUX's remote protocol every 2 ms. After a reset a breakpoint parks the CPU
+on a `JR $` in ROM 0 while the menu is put in RAM. The replies go into A, so the Spectrum must
+read with `IN A,(n)`.
+
+Tested 2026-12-20, ZEsarUX 13.0: the emulated Spectrum keeps 50 frames a second with a tune
+playing; browsing, playing, the time shown, stop, BREAK to the 128's menu and resets all work,
+and so does the stage 1 test program with `--bytes`.

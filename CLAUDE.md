@@ -160,6 +160,18 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       mailbox_test.tap with a BASIC autorun loader; EMPTYTAP is needed because SAVETAP appends).
       Ran in ZEsarUX 48K (no card): it works, though the floating bus makes port 0x7F random there.
       Test steps in hardware/breadboard.md "Testing".
+      Emulated card (2026-12-20, user's idea): tools/pc/cardemu.py = ZEsarUX (128K) as the
+      Spectrum + the card's loader, menu and commands on the PC, tunes through the speakers via
+      build/pc/vgmstream.exe (the engine as a PCM stream, zig-built). Commands in
+      spectrum/PROTOCOL.md (H C E D P S T N B), menu in spectrum/menu.asm (self-contained: own
+      IM 2, keyboard, print with the ROM font; menu.bin for the loader at 0x8000, menu.tap).
+      The real firmware must implement the same protocol. ZEsarUX findings: step-mode `run`
+      halves its speed (25 fps), and a breakpoint while running freely opens the debugger, so
+      the mailbox is done by breakpoint actions (user vars VAR0-3 + FPEEK of RAM bank 6, which
+      ZRCP writes through memory zone 0); ZRCP can't write the ROM; actions of several matching
+      breakpoints run in turn (a PC change stops later PC conditions matching); after a reset
+      the ROM's first opcode runs before breakpoints are checked (use PC=1); the 128's ROM
+      clears bank 6 at boot; send-keys-event codes: ENTER 129, CAPS SHIFT 133, ASCII otherwise.
 
 ## Folders
 - `images/`: the user's photos for Claude to look at. Git-ignored (phone photos can hold location data).

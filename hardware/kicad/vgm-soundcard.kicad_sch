@@ -6437,7 +6437,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "vgm_soundcard:Spectrum_Edge_2x28_Straddle"
 			(at 45.72 106.68 0)
 			(hide yes)
 			(effects
@@ -10221,7 +10221,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical"
+		(property "Footprint" "vgm_soundcard:PCM5102_Module"
 			(at 330.2 233.68 0)
 			(hide yes)
 			(effects
@@ -10396,7 +10396,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical"
+		(property "Footprint" "vgm_soundcard:MicroSD_Module_3V3"
 			(at 401.32 233.68 0)
 			(hide yes)
 			(effects
@@ -10583,7 +10583,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline"
+		(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline_Wide"
 			(at 60.96 235.585 0)
 			(hide yes)
 			(effects
@@ -10729,7 +10729,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline"
+		(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline_Wide"
 			(at 60.96 266.065 0)
 			(hide yes)
 			(effects

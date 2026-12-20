@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "vgm_soundcard") (type "KiCad") (uri "${KIPRJMOD}/vgm_soundcard.pretty") (options "") (descr "Project footprints, drawn by gen_pcb.py"))
+)

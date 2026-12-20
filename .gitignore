@@ -15,3 +15,9 @@ videos/
 /sdkconfig
 /sdkconfig.*
 !/sdkconfig.defaults
+# KiCad routing scratch files (route_pcb.py) and backups
+hardware/kicad/*.dsn
+hardware/kicad/*.ses
+hardware/kicad/*-drc.txt
+hardware/kicad/*-backups/
+hardware/kicad/*.lck

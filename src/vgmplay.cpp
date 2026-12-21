@@ -306,6 +306,8 @@ extern "C" bool sap_play(const uint8_t *file, size_t size)
         sp = new (mem) sap::player;
         sp->alloc = [](size_t n) { // its 64 KB of Atari memory: internal RAM if there is room
             void *m = heap_caps_malloc(n, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            printf("Atari memory in %s (largest internal block %u)\n", m ? "internal RAM" : "PSRAM",
+                   (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
             return m ? m : heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
         };
     }

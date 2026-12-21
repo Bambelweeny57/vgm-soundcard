@@ -4,9 +4,18 @@
 // right). Shared by the firmware (src/vgmplay.cpp) and the PC renderer (tools/pc/saprender.cpp);
 // it doesn't depend on the ESP32.
 //
-// Types played: B (INIT called with the song in A, PLAYER once a frame) and C (CMC player:
-// PLAYER + 3 to start, PLAYER + 6 once a frame). Not yet: D, S (digital players with their own
-// main loop) and R (register dumps).
+// Types played:
+//   B  INIT called with the song in A and returns; PLAYER called once a frame
+//   C  the CMC player: PLAYER + 3 to start, PLAYER + 6 once a frame
+//   D  INIT called with the song in A is the main program (often a sample player) and need not
+//      return; PLAYER, if given, interrupts it once a frame (registers saved, as a VBI would)
+//   S  as D, but no PLAYER: once a frame the byte at 0x45 counts down (and 0xB07B counts up when
+//      it reaches 0), as the ASAP player does it
+// Also the GTIA console speaker (CONSOL bit 3, 1-bit sound, both sides) and COVOX (tag COVOX
+// D600: four 8-bit DACs at 0xD600-0xD603, 0 and 3 left, 1 and 2 right). Not yet: R (register dumps).
+// POKEY timer interrupts (IRQEN) reach the 6502 through the vector at 0xFFFE. ANTIC's memory
+// refresh takes 9 cycles of every scan line (114), as on the Atari with the screen off, so
+// players that time their samples by counting cycles run at the right speed.
 //
 // Output at the machine clock / 32: 55420 Hz on PAL (1773447 Hz), 55930 Hz on NTSC (1789772 Hz).
 #pragma once
@@ -33,7 +42,8 @@ struct info {
     char type;
     uint16_t init, player, music;
     bool has_music;
-    int fastplay;               // scan lines between PLAYER calls (312 = once a PAL frame)
+    bool covox;                 // COVOX at 0xD600
+    int fastplay;               // scan lines between PLAYER calls (312 = once a PAL frame; S: 78)
     float time[SAP_MAX_SONGS];  // seconds, 0 if not given
     bool loop[SAP_MAX_SONGS];   // the song repeats after its time
 };
@@ -61,8 +71,19 @@ private:
     uint8_t *ram = nullptr;
     pokey chip[2];
     uint32_t cycle, rendered, frame_cycles, next_frame, lines;
+    uint32_t linepos; // cycle % 114, kept alongside cycle
+    void jump(uint32_t t)
+    {
+        cycle = t;
+        linepos = t % 114;
+    }
     uint32_t routine_start;
-    bool in_routine, untimed;
+    bool in_routine = false, untimed = false;
+    bool in_vbi = false; // D: PLAYER interrupting the main program
+    int sides;   // POKEYs making sound: 2 for stereo, or for COVOX (a mono tune's POKEY then fed to both)
+    uint8_t covox[4];
+    bool speaker; // CONSOL bit 3
+    void update_extra();
     float dc_in[2], dc_out[2];
     // 6502
     uint8_t a, x, y, s, p;
@@ -74,6 +95,10 @@ private:
     void call(uint16_t addr, uint8_t a_, uint8_t x_, uint8_t y_);
     bool run_untimed(uint32_t max_cycles);
     int step(); // one instruction; returns its cycles (0: can't run it)
+    void advance(int c); // c CPU cycles on, skipping ANTIC's refresh cycles
+    void render_calls(uint32_t target); // B, C: PLAYER called once a frame
+    void render_main(uint32_t target);  // D, S: the main program runs all the time
+    void interrupt(uint16_t to, bool save_regs);
     void adc(uint8_t m);
     void sbc(uint8_t m);
     void push(uint8_t v) { ram[0x100 | s--] = v; }

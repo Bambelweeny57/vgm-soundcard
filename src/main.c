@@ -1,4 +1,5 @@
-// Mounts the SD card, describes every .vgm / .vgz file in its root folder and plays them in turn.
+// Mounts the SD card, describes every .vgm / .vgz file in its root folder and plays them in turn,
+// with the Atari .sap files (POKEY music) among them.
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,12 +108,17 @@ static void play_task(void *arg)
     for (;;)
         for (int i = 0; i < count; i++) {
             size_t size;
-            uint8_t *vgm = vgm_load(names[i], &size);
-            if (!vgm)
+            const char *dot = strrchr(names[i], '.');
+            bool sap = dot && !strcasecmp(dot, ".sap");
+            uint8_t *data = sap ? file_load(names[i], &size) : vgm_load(names[i], &size);
+            if (!data)
                 continue;
             printf("\nNow playing %s\n", names[i]);
-            vgm_play(vgm, size, 1);
-            free(vgm);
+            if (sap)
+                sap_play(data, size);
+            else
+                vgm_play(data, size, 1);
+            free(data);
         }
 }
 
@@ -136,11 +142,16 @@ void app_main(void)
             snprintf(path, sizeof path, MOUNT "/%s", e->d_name);
             describe(path);
             names[found++] = strdup(path);
+        } else if (dot && !strcasecmp(dot, ".sap")) {
+            char path[300];
+            snprintf(path, sizeof path, MOUNT "/%s", e->d_name);
+            printf("%s: Atari SAP file\n", path);
+            names[found++] = strdup(path);
         }
     }
     if (dir)
         closedir(dir);
-    printf("%d VGM files\n", found);
+    printf("%d tunes\n", found);
     if (!found) {
         led_set(40, 0, 40); // purple: no tunes
         return;

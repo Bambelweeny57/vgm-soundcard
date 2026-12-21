@@ -31,6 +31,18 @@ Results, first minute (or the whole tune if shorter):
 - 2026-12-19, Neo Geo (YM2610), one part against two: no sample differs. Metal Slug Stage 1 peaks
   at 27777 (ADPCM alone 23476), Last Resort Stage 1 at 11120.
 
+## Atari SAP files (`saprender.cpp`)
+
+Plays one song of a SAP file (POKEY music) through `src/sap.cpp`, as the firmware does, into a WAV
+(no filter or automatic level), and checks the noise generators are of maximal length:
+
+    zig c++ -O2 -std=c++17 -Isrc -o build/pc/saprender.exe tools/pc/saprender.cpp src/sap.cpp
+    build/pc/saprender.exe "vgm/Pokey/Yoomp (0).sap" build/pc/yoomp0.wav 0
+
+Arguments: in.sap out.wav [song, from 0] [seconds, default the song's TIME].
+2026-12-21, Yoomp! (stereo, type B): all 6 songs play without 6502 errors, peaks 8000 to 16000,
+about 130x real time on the PC.
+
 ## The emulated Spectrum card (`cardemu.py`)
 
 Runs the Spectrum card on the PC: [ZEsarUX](https://github.com/chernandezba/zesarux) is the

@@ -16,6 +16,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "engine.h"
+#include "sap.h"
 extern "C" {
 #include "board.h"
 }
@@ -118,6 +119,86 @@ static int boot_button()
     return result;
 }
 
+// The output, shared by the VGM and SAP players: filter, automatic level, the DAC, the BOOT
+// button and a status line every 2 s. put() the buffer's FRAMES samples, then send() it.
+static struct output {
+    uint32_t rate;
+    biquad lp;
+    int16_t buf[2 * FRAMES];
+    int64_t report;
+    uint64_t frames;
+    uint32_t clipped;
+    int32_t peak;
+    float gain;
+
+    void begin(uint32_t r)
+    {
+        rate = r;
+        i2s_start(rate);
+        lp.set(filters[filter_sel].hz, rate);
+        led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
+        report = esp_timer_get_time();
+        frames = 0;
+        clipped = 0;
+        peak = 0;
+        gain = MAX_GAIN;
+        vgm_played = 0;
+    }
+    void put(int i, const float x[2])
+    {
+        for (int ch = 0; ch < 2; ch++) {
+            float y = lp.run(ch, x[ch]);
+            float ay = fabsf(y);
+            if (ay * gain > TARGET)
+                gain = TARGET / ay;
+            int32_t v = lrintf(y * gain), mag = v < 0 ? -v : v;
+            if (mag > peak)
+                peak = mag;
+            if (mag > 32767)
+                clipped++;
+            buf[2 * i + ch] = clamp16(v);
+        }
+    }
+    // Returns false when playing should stop: vgm_stop, or the button held for a second.
+    bool send()
+    {
+        frames += FRAMES;
+        vgm_played = frames / rate;
+        if (vgm_stop)
+            return false;
+        size_t written;
+        i2s_channel_write(tx, buf, sizeof buf, &written, portMAX_DELAY);
+        int button = boot_button();
+        if (button == 2) {
+            printf("Skipping to the next tune\n");
+            return false;
+        }
+        if (button == 1) {
+            filter_sel = (filter_sel + 1) % (sizeof filters / sizeof filters[0]);
+            lp.set(filters[filter_sel].hz, rate);
+            led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
+            printf("Filter %s\n", filters[filter_sel].name);
+        }
+        return true;
+    }
+    bool due()
+    {
+        int64_t now = esp_timer_get_time();
+        if (now - report < 2000000)
+            return false;
+        report = now;
+        return true;
+    }
+    void status(const char *load)
+    {
+        unsigned secs = frames / rate;
+        printf("Playing %u:%02u, %s, peak %ld, clipped %lu, gain %.2f, filter %s\n", secs / 60, secs % 60, load,
+               (long)peak, (unsigned long)clipped, gain, filters[filter_sel].name);
+        peak = 0;
+        clipped = 0;
+    }
+} out;
+
 // One engine part with the time it spent rendering. In internal RAM: malloc would put anything
 // over 16 KB in the (slower) PSRAM.
 struct timed_part : vgm::part {
@@ -177,23 +258,14 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
     }
     a.busy = b.busy = 0;
     uint32_t rate = a.rate;
-    i2s_start(rate);
     char chips[80];
     printf("%s, output %lu Hz, on both cores\n", a.hd.chips(chips, sizeof chips), (unsigned long)rate);
     vgm_played = 0;
     if (vgm_started)
         vgm_started(true, chips);
 
-    static int16_t buf[2 * FRAMES];
-    static biquad lp;
     vgm::part *both[2] = { &a, &b };
-    lp.set(filters[filter_sel].hz, rate);
-    led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
-    int64_t report = esp_timer_get_time();
-    uint64_t frames = 0;
-    uint32_t clipped = 0;
-    int32_t peak = 0;
-    float gain = MAX_GAIN;
+    out.begin(rate);
     while (a.playing || b.playing) {
         xSemaphoreGive(go);
         a.timed_render();
@@ -201,50 +273,86 @@ extern "C" bool vgm_play(const uint8_t *vgm, size_t size, int loops)
         for (int i = 0; i < FRAMES; i++) {
             float x[2];
             vgm::mix(both, 2, i, x);
-            for (int ch = 0; ch < 2; ch++) {
-                float y = lp.run(ch, x[ch]);
-                float ay = fabsf(y);
-                if (ay * gain > TARGET)
-                    gain = TARGET / ay;
-                int32_t v = lrintf(y * gain), mag = v < 0 ? -v : v;
-                if (mag > peak)
-                    peak = mag;
-                if (mag > 32767)
-                    clipped++;
-                buf[2 * i + ch] = clamp16(v);
-            }
+            out.put(i, x);
         }
-        frames += FRAMES;
-        vgm_played = frames / rate;
-        if (vgm_stop)
+        if (!out.send())
             break;
-        size_t written;
-        i2s_channel_write(tx, buf, sizeof buf, &written, portMAX_DELAY);
-        int button = boot_button();
-        if (button == 2) {
-            printf("Skipping to the next tune\n");
-            break;
-        }
-        if (button == 1) {
-            filter_sel = (filter_sel + 1) % (sizeof filters / sizeof filters[0]);
-            lp.set(filters[filter_sel].hz, rate);
-            led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
-            printf("Filter %s\n", filters[filter_sel].name);
-        }
-        int64_t now = esp_timer_get_time();
-        if (now - report >= 2000000) {
+        if (out.due()) {
             // share of each core: time spent emulating / time the samples last
-            unsigned secs = frames / rate;
-            printf("Playing %u:%02u, core 1 %d%%, core 0 %d%%, peak %ld, clipped %lu, gain %.2f, filter %s\n",
-                   secs / 60, secs % 60, (int)(a.busy * rate / 10000 / frames), (int)(b.busy * rate / 10000 / frames),
-                   (long)peak, (unsigned long)clipped, gain, filters[filter_sel].name);
-            peak = 0;
-            clipped = 0;
-            report = now;
+            char load[48];
+            snprintf(load, sizeof load, "core 1 %d%%, core 0 %d%%", (int)(a.busy * rate / 10000 / out.frames),
+                     (int)(b.busy * rate / 10000 / out.frames));
+            out.status(load);
         }
     }
     bool ok = a.ok && b.ok;
     a.stop();
     b.stop();
+    return ok;
+}
+
+// SAP player (Atari POKEY music, src/sap.h): plays every song in the file in turn, on core 1 only
+// (it needs only a small part of it). Each song plays for its TIME (3 minutes if it has none),
+// then fades out over FADE seconds if it loops; holding BOOT skips to the next song.
+#define SAP_FADE 5.0f
+#define SAP_NO_TIME 180.0f
+
+extern "C" bool sap_play(const uint8_t *file, size_t size)
+{
+    static sap::player *sp;
+    if (!sp) {
+        void *mem = heap_caps_malloc(sizeof(sap::player), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        assert(mem);
+        sp = new (mem) sap::player;
+        sp->alloc = [](size_t n) { // its 64 KB of Atari memory: internal RAM if there is room
+            void *m = heap_caps_malloc(n, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            return m ? m : heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+        };
+    }
+    if (!sp->load(file, size)) {
+        printf("Can't play this SAP file: %s\n", sp->error);
+        return false;
+    }
+    const sap::info &in = sp->inf;
+    printf("\"%s\" by %s (%s): %d songs, %s POKEY%s, %s\n", in.name, in.author, in.date, in.songs,
+           in.stereo ? "two" : "one", in.stereo ? "s (stereo)" : "", in.ntsc ? "NTSC" : "PAL");
+    bool ok = true;
+    for (int song = 0; song < in.songs && !vgm_stop; song++) {
+        if (!sp->start(song)) {
+            printf("Song %d: %s\n", song + 1, sp->error);
+            ok = false;
+            continue;
+        }
+        float secs = in.time[song] > 0 ? in.time[song] : SAP_NO_TIME;
+        bool fade = in.loop[song] || in.time[song] <= 0;
+        uint64_t end = (uint64_t)(secs * sp->rate), fade_end = end + (fade ? (uint64_t)(SAP_FADE * sp->rate) : 0);
+        printf("Song %d of %d, %u:%02u%s, output %lu Hz\n", song + 1, in.songs, (unsigned)secs / 60,
+               (unsigned)secs % 60, fade ? " then a fade" : "", (unsigned long)sp->rate);
+        out.begin(sp->rate);
+        int64_t busy = 0;
+        uint64_t done = 0;
+        while (done < fade_end && sp->ok) {
+            int64_t t0 = esp_timer_get_time();
+            sp->render();
+            busy += esp_timer_get_time() - t0;
+            for (int i = 0; i < FRAMES; i++, done++) {
+                float k = done < end ? 1.0f : done < fade_end ? (float)(fade_end - done) / (fade_end - end) : 0.0f;
+                float x[2] = { sp->out[2 * i] * k, sp->out[2 * i + 1] * k };
+                out.put(i, x);
+            }
+            if (!out.send())
+                break;
+            if (out.due()) {
+                char load[32];
+                snprintf(load, sizeof load, "core 1 %d%%", (int)(busy * sp->rate / 10000 / out.frames));
+                out.status(load);
+            }
+        }
+        if (!sp->ok) {
+            printf("Song %d stopped: %s\n", song + 1, sp->error);
+            ok = false;
+        }
+    }
+    sp->stop();
     return ok;
 }

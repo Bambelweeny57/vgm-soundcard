@@ -1,4 +1,4 @@
-// Loading .vgm and .vgz (gzipped .vgm) files into PSRAM.
+// Loading .vgm and .vgz (gzipped .vgm) files, and other files as they are, into PSRAM.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,7 +6,7 @@
 #include "miniz.h"
 #include "board.h"
 
-static uint8_t *read_file(const char *path, size_t *size)
+uint8_t *file_load(const char *path, size_t *size)
 {
     FILE *f = fopen(path, "rb");
     if (!f)
@@ -67,7 +67,7 @@ static uint8_t *gunzip(const uint8_t *in, size_t len, size_t *size)
 uint8_t *vgm_load(const char *path, size_t *size)
 {
     size_t len;
-    uint8_t *raw = read_file(path, &len);
+    uint8_t *raw = file_load(path, &len);
     if (!raw)
         return NULL;
     if (len >= 4 && memcmp(raw, "Vgm ", 4) == 0) {

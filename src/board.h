@@ -26,9 +26,14 @@ void tone_start(void); // 440 Hz test tone: left, right, both
 
 // Reads a .vgm or .vgz file into PSRAM, unpacked. Returns NULL on failure; free() the result.
 uint8_t *vgm_load(const char *path, size_t *size);
+// Reads any file into PSRAM as it is. Returns NULL on failure; free() the result.
+uint8_t *file_load(const char *path, size_t *size);
 
 // Plays a VGM file's YM2151 part through the DAC, repeating its loop `loops` times. Returns false on an error.
 bool vgm_play(const uint8_t *vgm, size_t size, int loops);
+
+// Plays every song of an Atari SAP file (POKEY music, src/sap.h) in turn. Returns false on an error.
+bool sap_play(const uint8_t *sap, size_t size);
 
 // For a card driven by another computer (the standalone player leaves these alone):
 // vgm_stop = true makes vgm_play return within a buffer (about 4 ms); vgm_played is the seconds

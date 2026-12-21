@@ -115,6 +115,15 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       of pieces (`rom_map`), not copied: the header's ROM size can be 16 MB. SSG at 0.19 (ymfm's 2/3,
       MAME's Neo Geo 0.28 vs 0.98 FM). Load: core 1 ~29%, core 0 ~69%. Metal Slug Stage 1 (2.4 MB)
       takes 3 s to unpack. Most of Metal Slug's music is ADPCM samples.
+- [x] Atari POKEY / SAP files (user's idea 2026-12-21, not VGM): Yoomp! (stereo, type B) confirmed by
+      ear on the board ("spot on"). `src/sap.cpp` runs the file's own 6502 player (our 6502,
+      Atari memory map, chips at 0xD000-0xD7FF: RANDOM, VCOUNT, PAL, WSYNC) and feeds `src/pokey.h`
+      (ours, event driven: jumps between channel underflows and averages each sample over 32
+      machine cycles; output clock / 32 = 55420 Hz PAL). Stereo: POKEY at 0xD200 left, 0xD210 right.
+      Types B and C only (D, S, R not yet). The standalone plays every song of a .sap in turn, each
+      for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17%, core 0 unused.
+      vgmplay.cpp's output (filter, level, button, I2S) is now `output`, shared by vgm_play and
+      sap_play. PC: tools/pc/saprender.cpp. The user's six "Yoomp (n).sap" were one file (6 songs).
 - [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and
       tests in `hardware/gal/`, schematic in `hardware/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

@@ -134,6 +134,15 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       don't (Ezcan Kemal's and 2 others' PLAYER never returns, Questron runs into BRK at 0, 6
       silent, Arex's header lacks INIT/PLAYER). Not done: type R. The standalone plays every song of a .sap in turn, each
       for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17% (Yoomp) to ~70% (Ghostbusters, D, NTSC; was 98% before the hot code went to IRAM, timers were checked only when due and idle D/S jumps to the next IRQ), core 0 unused. D and S tunes confirmed by ear 2026-12-21 ("sounds great"; Ghostbusters "perfect", sample voice included).
+      Channels that can't be heard and have no IRQ (silent, or volume-only as sample players use)
+      make no events: `pokey::skip` catches them up in one go at the next register write (output
+      bit-exact over all of ASMA, checked by hashing). Digital_Trash (D; channel 3 at 1.79 MHz,
+      period 4, volume-only) was 126% of core 1 on the board (too slow): its 443k underflows a second
+      were the cost. Now 108x real time on the PC (was 57x); all of ASMA a third faster.
+      Volume-only channels still go through the high-pass filter (audible()), so they count as heard then.
+      Disco light (user's wish 2026-12-21): `led_disco` (set only by main.c) makes the shared output
+      drive the RGB LED from the music: bass = brightness and a hue jump of 1/3 at each beat, highs =
+      hue drift; a filter tap shows the filter's colour for 1 s.
       vgmplay.cpp's output (filter, level, button, I2S) is now `output`, shared by vgm_play and
       sap_play. PC: tools/pc/saprender.cpp. The user's six "Yoomp (n).sap" were one file (6 songs).
 - [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and

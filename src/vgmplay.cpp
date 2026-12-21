@@ -66,6 +66,79 @@ static int filter_sel = 1; // 16 kHz: the user preferred it on After Burner (202
 #define MAX_GAIN 4.0f
 #define TARGET 20000.0f
 
+// The disco light: the RGB LED following the music, about 50 times a second. The output is split
+// into bass (below ~150 Hz), middle and highs (above ~2.5 kHz); each band's level is taken against
+// its own recent peak, so quiet and loud tunes both light it up. The bass sets the brightness and
+// moves the colour on by a third at each beat; the middle adds to the brightness, the highs make
+// the colour drift.
+bool led_disco;
+
+static struct disco {
+    uint32_t rate;
+    float a_lo, a_hi, lo, hi, sum[3], peak[3], env[3], beat_avg, hue;
+    bool in_beat;
+    int n;
+    int64_t hold_until; // showing the filter's colour until then
+
+    void begin(uint32_t r)
+    {
+        rate = r;
+        a_lo = 1 - expf(-2 * (float)M_PI * 150 / rate);
+        a_hi = 1 - expf(-2 * (float)M_PI * 2500 / rate);
+        lo = hi = beat_avg = hue = 0;
+        for (int b = 0; b < 3; b++)
+            sum[b] = env[b] = 0, peak[b] = 1;
+        in_beat = false;
+        n = 0;
+        hold_until = esp_timer_get_time() + 1000000;
+    }
+    void put(float m)
+    {
+        lo += (m - lo) * a_lo;
+        hi += (m - hi) * a_hi;
+        sum[0] += fabsf(lo);
+        sum[1] += fabsf(hi - lo);
+        sum[2] += fabsf(m - hi);
+        n++;
+    }
+    void show()
+    {
+        if (n < (int)rate / 50)
+            return;
+        float x[3];
+        for (int b = 0; b < 3; b++) {
+            float level = sum[b] / n;
+            sum[b] = 0;
+            peak[b] = fmaxf(fmaxf(level, peak[b] * 0.995f), 30); // falls by half in ~3 s
+            x[b] = level / peak[b];
+            env[b] = fmaxf(x[b], env[b] * 0.8f);
+        }
+        n = 0;
+        if (!in_beat && x[0] > 0.35f && x[0] > 1.4f * beat_avg) {
+            in_beat = true;
+            hue += 1.0f / 3;
+        } else if (in_beat && x[0] < beat_avg)
+            in_beat = false;
+        beat_avg += (x[0] - beat_avg) * 0.05f;
+        hue += 0.002f + 0.01f * env[2];
+        hue -= floorf(hue);
+        if (esp_timer_get_time() < hold_until)
+            return;
+        float v = 3 + 60 * fmaxf(env[0] * env[0], 0.6f * env[1] * env[1]);
+        float h = hue * 6, f = h - floorf(h);
+        float rgb[3];
+        switch ((int)h % 6) {
+        case 0: rgb[0] = 1, rgb[1] = f, rgb[2] = 0; break;
+        case 1: rgb[0] = 1 - f, rgb[1] = 1, rgb[2] = 0; break;
+        case 2: rgb[0] = 0, rgb[1] = 1, rgb[2] = f; break;
+        case 3: rgb[0] = 0, rgb[1] = 1 - f, rgb[2] = 1; break;
+        case 4: rgb[0] = f, rgb[1] = 0, rgb[2] = 1; break;
+        default: rgb[0] = 1, rgb[1] = 0, rgb[2] = 1 - f; break;
+        }
+        led_set((uint8_t)(rgb[0] * v), (uint8_t)(rgb[1] * v), (uint8_t)(rgb[2] * v));
+    }
+} light;
+
 struct biquad {
     float b0, b1, b2, a1, a2, z1[2], z2[2];
     void set(int hz, uint32_t rate)
@@ -137,6 +210,7 @@ static struct output {
         i2s_start(rate);
         lp.set(filters[filter_sel].hz, rate);
         led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
+        light.begin(rate);
         report = esp_timer_get_time();
         frames = 0;
         clipped = 0;
@@ -146,8 +220,10 @@ static struct output {
     }
     void put(int i, const float x[2])
     {
+        float mono = 0;
         for (int ch = 0; ch < 2; ch++) {
             float y = lp.run(ch, x[ch]);
+            mono += y;
             float ay = fabsf(y);
             if (ay * gain > TARGET)
                 gain = TARGET / ay;
@@ -158,6 +234,8 @@ static struct output {
                 clipped++;
             buf[2 * i + ch] = clamp16(v);
         }
+        if (led_disco)
+            light.put(mono * 0.5f);
     }
     // Returns false when playing should stop: vgm_stop, or the button held for a second.
     bool send()
@@ -177,8 +255,11 @@ static struct output {
             filter_sel = (filter_sel + 1) % (sizeof filters / sizeof filters[0]);
             lp.set(filters[filter_sel].hz, rate);
             led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
+            light.hold_until = esp_timer_get_time() + 1000000;
             printf("Filter %s\n", filters[filter_sel].name);
         }
+        if (led_disco)
+            light.show();
         return true;
     }
     bool due()

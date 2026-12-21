@@ -126,6 +126,7 @@ void app_main(void)
 {
     led_init();
     led_set(0, 0, 40); // blue: working
+    led_disco = true;
     vTaskDelay(pdMS_TO_TICKS(500)); // let the serial monitor catch up
     printf("VGM sound card\n");
     if (!sd_mount()) {

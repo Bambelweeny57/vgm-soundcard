@@ -35,6 +35,10 @@ bool vgm_play(const uint8_t *vgm, size_t size, int loops);
 // Plays every song of an Atari SAP file (POKEY music, src/sap.h) in turn. Returns false on an error.
 bool sap_play(const uint8_t *sap, size_t size);
 
+// led_disco = true: while a tune plays the RGB LED follows the music (the standalone player sets it;
+// a filter change still shows its colour, for a second).
+extern bool led_disco;
+
 // For a card driven by another computer (the standalone player leaves these alone):
 // vgm_stop = true makes vgm_play return within a buffer (about 4 ms); vgm_played is the seconds
 // played so far; vgm_started, if set, is called once the tune has started (ok, and its chips,

@@ -7,6 +7,8 @@ namespace sap {
 
 polys poly;
 
+static const uint8_t timer_bit[4] = { 1, 2, 0, 4 }; // IRQEN / IRQST bit of each channel's timer
+
 // The POKEY's hot functions (pokey.h), here so that they can go in internal RAM on the ESP32.
 SAP_HOT uint32_t pokey::period(int c) const
 {
@@ -51,6 +53,11 @@ SAP_HOT int pokey::audible() const
 
 SAP_HOT void pokey::underflow(int c)
 {
+    if (c < 2 && !live[c + 2] && running[c + 2] && (int32_t)(next[c + 2] - now) < 0) {
+        // channel 3 / 4 isn't live: its underflows before now take this channel's bit as it was
+        skip(c + 2, now - 1);
+        hp[c] = out[c];
+    }
     next[c] += period(c);
     uint8_t ctl = audc[c];
     if (ctl & 0x80 || poly.p5[now % 31]) { // bit 7 clear: only where the 5-bit noise is 1
@@ -59,11 +66,10 @@ SAP_HOT void pokey::underflow(int c)
         else
             out[c] = ctl & 0x40 ? poly.p4[now % 15] : audctl & 0x80 ? poly.p9[now % 511] : poly.bit17(now);
     }
-    if (c == 2)
-        hp[0] = out[0];
-    if (c == 3)
-        hp[1] = out[1];
-    static const uint8_t timer_bit[4] = { 1, 2, 0, 4 };
+    if (c >= 2) { // the high-pass flip-flop takes channel 1 / 2's bit as it is now
+        skip(c - 2, now);
+        hp[c - 2] = out[c - 2];
+    }
     irq |= timer_bit[c] & irqen;
 }
 
@@ -72,13 +78,13 @@ SAP_HOT void pokey::run(uint32_t t)
     while ((int32_t)(t - now) > 0) {
         uint32_t stop = (int32_t)(sample_end - t) < 0 ? sample_end : t;
         for (int c = 0; c < 4; c++)
-            if (running[c] && (int32_t)(next[c] - stop) < 0)
+            if (live[c] && (int32_t)(next[c] - stop) < 0)
                 stop = next[c];
         acc += level * (stop - now);
         now = stop;
         bool changed = false;
         for (int c = 0; c < 4; c++)
-            if (running[c] && next[c] == now) {
+            if (live[c] && next[c] == now) {
                 underflow(c);
                 changed = true;
             }
@@ -95,7 +101,6 @@ SAP_HOT void pokey::run(uint32_t t)
 
 SAP_HOT uint32_t pokey::next_irq() const
 {
-    static const uint8_t timer_bit[4] = { 1, 2, 0, 4 };
     uint32_t t = now + 0x40000000;
     for (int c = 0; c < 4; c++)
         if (running[c] && (irqen & timer_bit[c]) && (int32_t)(next[c] - t) < 0)
@@ -103,9 +108,75 @@ SAP_HOT uint32_t pokey::next_irq() const
     return t;
 }
 
+SAP_HOT void pokey::update_live()
+{
+    for (int c = 0; c < 4; c++) {
+        // heard: has volume, and not volume-only (or is, but through its high-pass filter: audible())
+        bool filtered = (c == 0 && audctl & 4) || (c == 1 && audctl & 2);
+        bool heard = (audc[c] & 15) && (!(audc[c] & 0x10) || filtered);
+        live[c] = running[c] && (heard || (timer_bit[c] & irqen));
+    }
+    // a filtered channel 1 / 2 with volume is heard through its flip-flop at once, so channel 3 / 4,
+    // which sets it, must be live too
+    if (audctl & 4 && audc[0] & 15)
+        live[2] = running[2];
+    if (audctl & 2 && audc[1] & 15)
+        live[3] = running[3];
+}
+
+// One channel that isn't live: its underflows up to machine cycle t (inclusive, as run() does) at
+// once, leaving the output bit as the last of them set it.
+SAP_HOT void pokey::skip(int c, uint32_t t)
+{
+    if (!running[c] || live[c] || (int32_t)(next[c] - t) > 0)
+        return;
+    uint32_t per = period(c), k = (t - next[c]) / per + 1;
+    uint32_t first = next[c], last = first + (k - 1) * per;
+    uint8_t ctl = audc[c];
+    if (ctl & 0x20) { // pure tone: flips at each underflow the 5-bit noise lets through
+        uint32_t flips = k;
+        if (!(ctl & 0x80)) {
+            if (per % 31 == 0)
+                flips = poly.p5[first % 31] ? k : 0;
+            else {
+                flips = k / 31 * poly.p5_ones;
+                for (uint32_t i = 0, n = k % 31; i < n; i++)
+                    flips += poly.p5[(first + i * per) % 31];
+            }
+        }
+        out[c] ^= flips & 1;
+    } else { // noise: the value at the last underflow let through
+        for (uint32_t i = 0, n = k < 31 ? k : 31; i < n; i++) {
+            uint32_t at = last - i * per;
+            if (ctl & 0x80 || poly.p5[at % 31]) {
+                out[c] = ctl & 0x40 ? poly.p4[at % 15] : audctl & 0x80 ? poly.p9[at % 511] : poly.bit17(at);
+                break;
+            }
+        }
+    }
+    next[c] = last + per;
+}
+
+// Brings the channels that aren't live up to machine cycle t. A skipped channel 3 or 4 sets its
+// flip-flop from channel 1 or 2 as that was at its own last underflow (a live channel 1 / 2 has
+// caught it up before each of its own underflows, so its bit is the same since then).
+SAP_HOT void pokey::catch_up(uint32_t t)
+{
+    for (int c = 2; c < 4; c++)
+        if (running[c] && !live[c] && (int32_t)(next[c] - t) <= 0) {
+            uint32_t per = period(c), last = next[c] + (t - next[c]) / per * per;
+            skip(c - 2, last);
+            skip(c, t);
+            hp[c - 2] = out[c - 2];
+        }
+    skip(0, t);
+    skip(1, t);
+}
+
 SAP_HOT void pokey::write(uint32_t t, int reg, uint8_t v)
 {
     run(t);
+    catch_up(now);
     reg &= 15;
     if (reg < 8) {
         if (reg & 1)
@@ -122,6 +193,7 @@ SAP_HOT void pokey::write(uint32_t t, int reg, uint8_t v)
         for (int c = 0; c < 4; c++)
             next[c] = now + period(c);
     }
+    update_live();
     level = audible();
 }
 

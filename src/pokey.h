@@ -35,6 +35,7 @@ namespace sap {
 // cycle t is table[t mod length]. Shared by all chips.
 struct polys {
     uint8_t p4[15], p5[31], p9[511];
+    uint32_t p5_ones; // 1 bits in p5 (16: a maximal 5-bit sequence)
     uint8_t p17[(131071 + 7) / 8]; // one bit each
     bool built = false;
 
@@ -59,6 +60,9 @@ struct polys {
         // x^4+x^3+1, x^5+x^3+1, x^9+x^4+1, x^17+x^5+1: all of maximal length (checked by tools/pc/saprender)
         lfsr(p4, 4, 1, false);
         lfsr(p5, 5, 2, false);
+        p5_ones = 0;
+        for (uint8_t b : p5)
+            p5_ones += b;
         lfsr(p9, 9, 5, false);
         lfsr(p17, 17, 12, true);
         built = true;
@@ -76,6 +80,7 @@ struct pokey {
     uint8_t out[4]; // the channels' output bits
     uint8_t hp[2];  // the high-pass flip-flops of ch 1 and 2 (set from ch 1 / 2 when ch 3 / 4 underflow)
     bool running[4];
+    bool live[4];     // running, and its underflows matter now (else it is caught up later: catch_up())
     uint32_t next[4]; // machine cycle of each channel's next underflow
     uint32_t now;     // machine cycles done
     uint32_t sample_end, acc;
@@ -104,6 +109,7 @@ struct pokey {
             next[c] = period(c);
         }
         joins();
+        update_live();
     }
 
     bool joined01() const { return audctl & 0x10; }
@@ -123,6 +129,13 @@ struct pokey {
     }
 
     int audible() const;
+
+    // Which channels' underflows matter: those heard as tones or noise, those with a timer
+    // interrupt and those in a high-pass filter. The rest (silent, or volume-only as in sample
+    // players) make no events and are caught up in one go when a register changes.
+    void update_live();
+    void skip(int c, uint32_t t);
+    void catch_up(uint32_t t);
 
     void underflow(int c);
 

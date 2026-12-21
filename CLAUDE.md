@@ -132,13 +132,20 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       and `tools/pc/sapcheck.cpp` over all of ASMA (2025-12-20, downloaded to
       D:/Github/Tools/_dl/asma, not in git): every C, D (751) and S (7) tune plays; 15 of 3824 B
       don't (Ezcan Kemal's and 2 others' PLAYER never returns, Questron runs into BRK at 0, 6
-      silent, Arex's header lacks INIT/PLAYER). Not done: type R. The standalone plays every song of a .sap in turn, each
+      silent, Arex's header lacks INIT/PLAYER). Type R (2026-12-21): a raw dump of 0xD200-0xD208 every FASTPLAY lines,
+      no 6502; the spec (which says no player supports it) gives no stereo layout, so ours is 18
+      bytes a frame, left then right; the data may follow the header with or without 0xFF 0xFF. ASMA
+      has no R tunes: `tools/pc/sap2r.cpp` makes them from any SAP via a POKEY write hook (register
+      state at each frame's end). Examples Yoomp_R.sap (song 3, stereo) and International_Karate_R.sap
+      in vgm/Pokey (spectra 0.86-0.89 alike vs the originals; the phase differs, writes land at the
+      frame start). Pitch tests R1-R3 in sap_tests.py.
+      The standalone plays every song of a .sap in turn, each
       for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17% (Yoomp) to ~70% (Ghostbusters, D, NTSC; was 98% before the hot code went to IRAM, timers were checked only when due and idle D/S jumps to the next IRQ), core 0 unused. D and S tunes confirmed by ear 2026-12-21 ("sounds great"; Ghostbusters "perfect", sample voice included).
       Channels that can't be heard and have no IRQ (silent, or volume-only as sample players use)
       make no events: `pokey::skip` catches them up in one go at the next register write (output
       bit-exact over all of ASMA, checked by hashing). Digital_Trash (D; channel 3 at 1.79 MHz,
       period 4, volume-only) was 126% of core 1 on the board (too slow): its 443k underflows a second
-      were the cost. Now 108x real time on the PC (was 57x); all of ASMA a third faster.
+      were the cost. Now 74% on the board, 108x real time on the PC (was 57x); all of ASMA a third faster.
       Volume-only channels still go through the high-pass filter (audible()), so they count as heard then.
       Disco light (user's wish 2026-12-21): `led_disco` (set only by main.c) makes the shared output
       drive the RGB LED from the music: bass = brightness and a hue jump of 1/3 at each beat, highs =

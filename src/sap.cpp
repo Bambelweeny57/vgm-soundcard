@@ -205,6 +205,24 @@ SAP_HOT void pokey::write(uint32_t t, int reg, uint8_t v)
 
 static uint16_t hex16(const char *s) { return (uint16_t)strtoul(s, nullptr, 16); }
 
+// A header line: a tag (capital letters, digits, _) then a space or the end of the line, which ends
+// in CR LF, with no control bytes. A type R dump may follow the header without an 0xFF 0xFF.
+static bool header_line(const uint8_t *d, size_t len)
+{
+    size_t i = 0;
+    while (i < len && ((d[i] >= 'A' && d[i] <= 'Z') || (d[i] >= '0' && d[i] <= '9') || d[i] == '_'))
+        i++;
+    if (!i || i >= len || (d[i] != ' ' && d[i] != '\r'))
+        return false;
+    for (; i < len && i < 256; i++) {
+        if (d[i] == '\r')
+            return i + 1 < len && d[i + 1] == '\n';
+        if (d[i] < 0x20)
+            return false;
+    }
+    return false;
+}
+
 static void copy_text(char *to, size_t len, const char *from)
 {
     while (*from == ' ' || *from == '"')
@@ -231,6 +249,8 @@ bool player::load(const uint8_t *data, size_t len)
     int times = 0;
     bool fastplay = false;
     while (at + 1 < len && !(data[at] == 0xff && data[at + 1] == 0xff)) {
+        if (inf.type == 'R' && !header_line(data + at, len - at))
+            break; // the dump
         char line[128];
         size_t n = 0;
         for (; at < len && data[at] != '\n'; at++)
@@ -287,6 +307,22 @@ bool player::load(const uint8_t *data, size_t len)
     rate = clock / POKEY_CYCLES;
     frame_cycles = inf.fastplay * LINE_CYCLES;
 
+    if (inf.type == 'R') { // the registers dump, maybe after an 0xFF 0xFF
+        r_bytes = inf.stereo ? 18 : 9;
+        if (len - at >= 2 && data[at] == 0xff && data[at + 1] == 0xff && (len - at) % r_bytes == 2)
+            at += 2;
+        bin = data + at;
+        r_frames = (uint32_t)((len - at) / r_bytes);
+        if (!r_frames) {
+            snprintf(error, sizeof error, "no registers dump");
+            return false;
+        }
+        inf.songs = 1;
+        if (inf.time[0] <= 0)
+            inf.time[0] = (float)((double)r_frames * frame_cycles / clock);
+        return true;
+    }
+
     // The binary part: Atari DOS blocks, each start and end address (little-endian) then the
     // bytes, the first one after an 0xFF 0xFF (which any later block may repeat).
     bin = data + at;
@@ -327,6 +363,17 @@ bool player::start(int song)
         return ok = false;
     }
     memset(ram, 0, 0x10000);
+    if (inf.type == 'R') {
+        chip[0].reset();
+        chip[1].reset();
+        for (int ch = 0; ch < 2; ch++)
+            dc_in[ch] = dc_out[ch] = 0;
+        sides = inf.stereo ? 2 : 1;
+        rendered = next_frame = 0;
+        r_frame = 0;
+        error[0] = 0;
+        return ok = true;
+    }
     for (size_t p = bin - file; p + 4 <= size;) {
         if (file[p] == 0xff && file[p + 1] == 0xff)
             p += 2;
@@ -529,12 +576,31 @@ SAP_HOT void player::render_main(uint32_t target)
     }
 }
 
+// R: each frame's registers written at its start; after the last frame the channels go silent.
+void player::render_regs(uint32_t target)
+{
+    while (before(next_frame, target)) {
+        for (int n = 0; n < sides; n++)
+            for (int reg = 0; reg < 9; reg++) {
+                uint8_t v = 0; // past the end: AUDF, AUDC and AUDCTL 0
+                if (r_frame < r_frames)
+                    v = bin[r_frame * r_bytes + n * 9 + reg];
+                chip[n].write(next_frame, reg, v);
+            }
+        if (r_frame <= r_frames)
+            r_frame++;
+        next_frame += frame_cycles;
+    }
+}
+
 void player::render()
 {
     chip[0].count = chip[1].count = 0;
     uint32_t target = rendered + FRAMES * POKEY_CYCLES;
     if (inf.type == 'D' || inf.type == 'S')
         render_main(target);
+    else if (inf.type == 'R')
+        render_regs(target);
     else
         render_calls(target);
     int chips = sides;
@@ -594,6 +660,8 @@ SAP_HOT void player::wr(uint16_t addr, uint8_t v)
     }
     uint32_t t = untimed ? 0 : op_cycle;
     if ((addr & 0xff00) == 0xd200) {
+        if (pokey_write && (addr & 0x0f) < 9)
+            pokey_write(pokey_ctx, t, inf.stereo && addr & 0x10 ? 1 : 0, addr & 0x0f, v);
         if (inf.stereo)
             chip[addr & 0x10 ? 1 : 0].write(t, addr, v);
         else

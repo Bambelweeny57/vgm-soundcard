@@ -44,8 +44,8 @@ Arguments: in.sap out.wav [song, from 0] [seconds, default the song's TIME].
 `sap_tests.py` (any Python with numpy, e.g. FreeCAD's) checks the D and S modes with small
 hand-assembled tunes whose pitch is known exactly: a WSYNC loop with a frame interrupt that
 clobbers A, X and Y, a cycle-counted loop (right only with ANTIC's refresh cycles), a POKEY
-timer interrupt, the type S frame counter, the console speaker and COVOX. 2026-12-21: all six
-within 0.01 %.
+timer interrupt, the type S frame counter, the console speaker and COVOX; and type R (a tone,
+frames at FASTPLAY 78 after an 0xFF 0xFF, stereo order). 2026-12-21: all nine within 0.01 %.
 
 `sapcheck.cpp` renders the first song of every SAP file in a list (one path a line) in one
 process and says which ones play, stop (and why) or stay silent:
@@ -57,6 +57,13 @@ process and says which ones play, stop (and why) or stay silent:
 D (751) and S (7) tune plays; 3809 of 3824 type B (see CLAUDE.md for the 15 that don't).
 2026-12-21, Yoomp! (stereo, type B): all 6 songs play without 6502 errors, peaks 8000 to 16000,
 about 130x real time on the PC.
+
+`sap2r.cpp` makes a type R file (POKEY registers dump, which ASMA has none of) from any SAP tune,
+by playing it and taking registers 0-8 at the end of every frame. Good for B and C tunes; D and
+S sample players, timer interrupts, COVOX and the speaker don't survive a dump:
+
+    zig c++ -O2 -std=c++17 -Isrc -o build/pc/sap2r.exe tools/pc/sap2r.cpp src/sap.cpp
+    build/pc/sap2r.exe in.sap out.sap [song, from 0] [seconds, default TIME (+5 s if it loops)]
 
 ## The emulated Spectrum card (`cardemu.py`)
 

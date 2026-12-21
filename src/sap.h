@@ -11,8 +11,11 @@
 //      return; PLAYER, if given, interrupts it once a frame (registers saved, as a VBI would)
 //   S  as D, but no PLAYER: once a frame the byte at 0x45 counts down (and 0xB07B counts up when
 //      it reaches 0), as the ASAP player does it
+//   R  no 6502 code: a dump of the POKEY registers 0xD200-0xD208 (AUDF1, AUDC1 ... AUDF4, AUDC4,
+//      AUDCTL), 9 bytes written every FASTPLAY lines; 18 with STEREO (left, then right; the spec
+//      doesn't say, so our guess). Played once (ends silent); its length is the TIME if no TIME.
 // Also the GTIA console speaker (CONSOL bit 3, 1-bit sound, both sides) and COVOX (tag COVOX
-// D600: four 8-bit DACs at 0xD600-0xD603, 0 and 3 left, 1 and 2 right). Not yet: R (register dumps).
+// D600: four 8-bit DACs at 0xD600-0xD603, 0 and 3 left, 1 and 2 right).
 // POKEY timer interrupts (IRQEN) reach the 6502 through the vector at 0xFFFE. ANTIC's memory
 // refresh takes 9 cycles of every scan line (114), as on the Atari with the screen off, so
 // players that time their samples by counting cycles run at the right speed.
@@ -56,6 +59,10 @@ public:
     bool ok;                // false after the 6502 hit something it can't run
     char error[64];
     void *(*alloc)(size_t) = malloc; // for the 64 KB of Atari memory
+    // Called (if set) for each write to POKEY registers 0-8 at its machine cycle (chip 1: the right
+    // POKEY). For tools/pc/sap2r.cpp.
+    void (*pokey_write)(void *ctx, uint32_t cycle, int chip, int reg, uint8_t v) = nullptr;
+    void *pokey_ctx = nullptr;
 
     // Reads the file's header and checks its binary part. Returns false (and sets error) if it
     // isn't a SAP file this player can play.
@@ -98,6 +105,9 @@ private:
     void advance(int c); // c CPU cycles on, skipping ANTIC's refresh cycles
     void render_calls(uint32_t target); // B, C: PLAYER called once a frame
     void render_main(uint32_t target);  // D, S: the main program runs all the time
+    void render_regs(uint32_t target);  // R: the dump's registers once a frame
+    uint32_t r_frames, r_frame; // R: frames in the dump, the next one
+    int r_bytes;                // R: bytes a frame (9, or 18 for stereo)
     void interrupt(uint16_t to, bool save_regs);
     void adc(uint8_t m);
     void sbc(uint8_t m);

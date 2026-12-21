@@ -40,6 +40,21 @@ Plays one song of a SAP file (POKEY music) through `src/sap.cpp`, as the firmwar
     build/pc/saprender.exe "vgm/Pokey/Yoomp (0).sap" build/pc/yoomp0.wav 0
 
 Arguments: in.sap out.wav [song, from 0] [seconds, default the song's TIME].
+
+`sap_tests.py` (any Python with numpy, e.g. FreeCAD's) checks the D and S modes with small
+hand-assembled tunes whose pitch is known exactly: a WSYNC loop with a frame interrupt that
+clobbers A, X and Y, a cycle-counted loop (right only with ANTIC's refresh cycles), a POKEY
+timer interrupt, the type S frame counter, the console speaker and COVOX. 2026-12-21: all six
+within 0.01 %.
+
+`sapcheck.cpp` renders the first song of every SAP file in a list (one path a line) in one
+process and says which ones play, stop (and why) or stay silent:
+
+    zig c++ -O2 -std=c++17 -Isrc -o build/pc/sapcheck.exe tools/pc/sapcheck.cpp src/sap.cpp
+    build/pc/sapcheck.exe list.txt [seconds]
+
+2026-12-21, all of ASMA (asma.atari.org, version 2025-12-20), 10 s each: every type C (1755),
+D (751) and S (7) tune plays; 3809 of 3824 type B (see CLAUDE.md for the 15 that don't).
 2026-12-21, Yoomp! (stereo, type B): all 6 songs play without 6502 errors, peaks 8000 to 16000,
 about 130x real time on the PC.
 

@@ -7,8 +7,129 @@ namespace sap {
 
 polys poly;
 
+// The POKEY's hot functions (pokey.h), here so that they can go in internal RAM on the ESP32.
+SAP_HOT uint32_t pokey::period(int c) const
+{
+    uint32_t base = audctl & 1 ? 114 : 28;
+    switch (c) {
+    case 0:
+        return audctl & 0x40 ? audf[0] + 4u : (audf[0] + 1u) * base;
+    case 1:
+        if (joined01()) {
+            uint32_t v = audf[0] | audf[1] << 8;
+            return audctl & 0x40 ? v + 7 : (v + 1) * base;
+        }
+        return (audf[1] + 1u) * base;
+    case 2:
+        return audctl & 0x20 ? audf[2] + 4u : (audf[2] + 1u) * base;
+    default:
+        if (joined23()) {
+            uint32_t v = audf[2] | audf[3] << 8;
+            return audctl & 0x20 ? v + 7 : (v + 1) * base;
+        }
+        return (audf[3] + 1u) * base;
+    }
+}
+
+SAP_HOT int pokey::audible() const
+{
+    int s = 0;
+    for (int c = 0; c < 4; c++) {
+        int vol = audc[c] & 15;
+        if (!vol)
+            continue;
+        int bit = audc[c] & 0x10 ? 1 : out[c];
+        if (c == 0 && audctl & 4)
+            bit ^= hp[0];
+        if (c == 1 && audctl & 2)
+            bit ^= hp[1];
+        if (bit)
+            s += vol;
+    }
+    return s * 8 + extra;
+}
+
+SAP_HOT void pokey::underflow(int c)
+{
+    next[c] += period(c);
+    uint8_t ctl = audc[c];
+    if (ctl & 0x80 || poly.p5[now % 31]) { // bit 7 clear: only where the 5-bit noise is 1
+        if (ctl & 0x20)
+            out[c] ^= 1; // pure tone
+        else
+            out[c] = ctl & 0x40 ? poly.p4[now % 15] : audctl & 0x80 ? poly.p9[now % 511] : poly.bit17(now);
+    }
+    if (c == 2)
+        hp[0] = out[0];
+    if (c == 3)
+        hp[1] = out[1];
+    static const uint8_t timer_bit[4] = { 1, 2, 0, 4 };
+    irq |= timer_bit[c] & irqen;
+}
+
+SAP_HOT void pokey::run(uint32_t t)
+{
+    while ((int32_t)(t - now) > 0) {
+        uint32_t stop = (int32_t)(sample_end - t) < 0 ? sample_end : t;
+        for (int c = 0; c < 4; c++)
+            if (running[c] && (int32_t)(next[c] - stop) < 0)
+                stop = next[c];
+        acc += level * (stop - now);
+        now = stop;
+        bool changed = false;
+        for (int c = 0; c < 4; c++)
+            if (running[c] && next[c] == now) {
+                underflow(c);
+                changed = true;
+            }
+        if (changed)
+            level = audible();
+        if (now == sample_end) {
+            if (count < (int)(sizeof buf / sizeof buf[0]))
+                buf[count++] = (int32_t)acc;
+            acc = 0;
+            sample_end += POKEY_CYCLES;
+        }
+    }
+}
+
+SAP_HOT uint32_t pokey::next_irq() const
+{
+    static const uint8_t timer_bit[4] = { 1, 2, 0, 4 };
+    uint32_t t = now + 0x40000000;
+    for (int c = 0; c < 4; c++)
+        if (running[c] && (irqen & timer_bit[c]) && (int32_t)(next[c] - t) < 0)
+            t = next[c];
+    return t;
+}
+
+SAP_HOT void pokey::write(uint32_t t, int reg, uint8_t v)
+{
+    run(t);
+    reg &= 15;
+    if (reg < 8) {
+        if (reg & 1)
+            audc[reg >> 1] = v;
+        else
+            audf[reg >> 1] = v; // the divider picks it up at its next underflow, as on the chip
+    } else if (reg == 8) {
+        audctl = v;
+        joins();
+    } else if (reg == 14) { // IRQEN: a cleared bit also clears that interrupt
+        irqen = v;
+        irq &= v;
+    } else if (reg == 9) { // STIMER
+        for (int c = 0; c < 4; c++)
+            next[c] = now + period(c);
+    }
+    level = audible();
+}
+
+
 #define LINE_CYCLES 114 // machine cycles per scan line
-#define RETURN_PC 0xD200 // a routine we call returns here (I/O space, so no tune's code is there)
+#define RETURN_PC 0xD210 // a routine we call returns here (I/O space, so no tune's code is there). We push
+                         // RETURN_PC - 1 for its RTS; players ripped from interrupt handlers add 1 to that
+                         // low byte and end with RTI, so it must not be 0xFF (0xD1FF would wrap to 0xD100)
 
 static uint16_t hex16(const char *s) { return (uint16_t)strtoul(s, nullptr, 16); }
 
@@ -72,6 +193,8 @@ bool player::load(const uint8_t *data, size_t len)
             inf.init = hex16(val);
         else if (!strcmp(line, "PLAYER"))
             inf.player = hex16(val);
+        else if (!strcmp(line, "COVOX"))
+            inf.covox = hex16(val) == 0xd600; // the only address there is
         else if (!strcmp(line, "MUSIC"))
             inf.music = hex16(val), inf.has_music = true;
         else if (!strcmp(line, "TIME") && times < SAP_MAX_SONGS) {
@@ -86,7 +209,7 @@ bool player::load(const uint8_t *data, size_t len)
     if (inf.songs > SAP_MAX_SONGS)
         inf.songs = SAP_MAX_SONGS;
     if (!fastplay || inf.fastplay <= 0)
-        inf.fastplay = inf.ntsc ? 262 : 312;
+        inf.fastplay = inf.type == 'S' ? 78 : inf.ntsc ? 262 : 312;
     lines = inf.ntsc ? 262 : 312;
     clock = inf.ntsc ? 1789772 : 1773447;
     rate = clock / POKEY_CYCLES;
@@ -117,6 +240,8 @@ bool player::load(const uint8_t *data, size_t len)
         return true;
     if (inf.type == 'C' && inf.player && inf.has_music)
         return true;
+    if ((inf.type == 'D' || inf.type == 'S') && inf.init)
+        return true;
     snprintf(error, sizeof error, "SAP type %c not played yet", inf.type);
     return false;
 }
@@ -143,11 +268,20 @@ bool player::start(int song)
         dc_in[ch] = dc_out[ch] = 0;
     a = x = y = 0;
     s = 0xff;
-    p = 0x34;
-    cycle = rendered = next_frame = 0;
-    in_routine = false;
+    p = inf.type == 'D' || inf.type == 'S' ? 0x30 : 0x34; // D, S: interrupts allowed from the start
+    sides = inf.stereo || inf.covox ? 2 : 1;
+    covox[0] = covox[1] = covox[2] = covox[3] = 0x80;
+    speaker = true;
+    rendered = next_frame = 0;
+    jump(0);
+    in_routine = in_vbi = untimed = false;
     ok = true;
     error[0] = 0;
+    if (inf.type == 'D' || inf.type == 'S') { // INIT is the main program, run in render()
+        call(inf.init, (uint8_t)song, 0, 0);
+        next_frame = 0; // the first PLAYER call before INIT's first instruction, as many players expect
+        return ok;
+    }
     if (inf.type == 'B') {
         call(inf.init, (uint8_t)song, 0, 0);
         ok = run_untimed(10000000);
@@ -157,7 +291,7 @@ bool player::start(int song)
         call(inf.player + 3, 0x00, (uint8_t)song, 0);
         ok = ok && run_untimed(10000000);
     }
-    cycle = 0;
+    jump(0);
     return ok;
 }
 
@@ -189,7 +323,7 @@ bool player::run_untimed(uint32_t max_cycles)
             return false;
         }
         spent += c;
-        cycle += c;
+        advance(c);
         if (pc == RETURN_PC)
             in_routine = false;
     }
@@ -202,18 +336,36 @@ bool player::run_untimed(uint32_t max_cycles)
     return true;
 }
 
-void player::render()
+// ANTIC's memory refresh: 9 cycles of every scan line, at 25, 29, ... 57
+static inline bool refresh_slot(uint32_t pos) { return pos >= 25 && pos <= 57 && !((pos - 25) & 3); }
+
+SAP_HOT void player::advance(int c)
 {
-    chip[0].count = chip[1].count = 0;
-    uint32_t target = rendered + FRAMES * POKEY_CYCLES;
+    uint32_t pos = linepos;
+    while (c-- > 0) {
+        cycle++;
+        if (++pos == LINE_CYCLES)
+            pos = 0;
+        while (refresh_slot(pos)) {
+            cycle++;
+            pos++;
+        }
+    }
+    linepos = pos;
+}
+
+static inline bool before(uint32_t a, uint32_t b) { return (int32_t)(a - b) < 0; }
+
+SAP_HOT void player::render_calls(uint32_t target)
+{
     uint16_t play = inf.type == 'B' ? inf.player : inf.player + 6;
-    while (ok && (int32_t)(cycle - target) < 0) {
+    while (ok && before(cycle, target)) {
         if (!in_routine) {
-            if ((int32_t)(cycle - next_frame) >= 0) {
+            if (!before(cycle, next_frame)) {
                 call(play, 0, 0, 0);
                 next_frame += frame_cycles;
             } else {
-                cycle = (int32_t)(next_frame - target) < 0 ? next_frame : target;
+                jump(before(next_frame, target) ? next_frame : target);
                 continue;
             }
         }
@@ -222,7 +374,7 @@ void player::render()
             ok = in_routine = false;
             break;
         }
-        cycle += c;
+        advance(c);
         if (pc == RETURN_PC)
             in_routine = false;
         else if (cycle - routine_start > 50 * frame_cycles) {
@@ -230,14 +382,97 @@ void player::render()
             ok = in_routine = false;
         }
     }
-    int chips = inf.stereo ? 2 : 1;
+}
+
+// An interrupt: the return address and flags on the stack, as the 6502 does it; for the frame's
+// PLAYER call (D) also A, X and Y, as the Atari's VBI handler does, and a return to RETURN_PC,
+// where render_main() puts them all back.
+SAP_HOT void player::interrupt(uint16_t to, bool save_regs)
+{
+    push(pc >> 8);
+    push(pc & 0xff);
+    push((p & ~0x10) | 0x20);
+    if (save_regs) {
+        push(a);
+        push(x);
+        push(y);
+        push((RETURN_PC - 1) >> 8);
+        push((RETURN_PC - 1) & 0xff);
+    }
+    p |= 4;
+    pc = to;
+}
+
+SAP_HOT void player::render_main(uint32_t target)
+{
+    int chips = sides;
+    while (ok && before(cycle, target)) {
+        if (!before(cycle, next_frame)) {
+            next_frame += frame_cycles;
+            if (inf.type == 'S') {
+                if (!--ram[0x45])
+                    ram[0xb07b]++;
+            } else if (inf.player && !in_vbi) {
+                interrupt(inf.player, true);
+                in_vbi = true;
+            }
+        }
+        bool irqs = !(p & 4) && (chip[0].irqen | chip[1].irqen);
+        uint32_t due = cycle + 0x40000000; // the next timer interrupt
+        if (irqs) {
+            due = chip[0].next_irq();
+            if (chips > 1 && before(chip[1].next_irq(), due))
+                due = chip[1].next_irq();
+            if (!before(cycle, due))
+                for (int n = 0; n < chips; n++)
+                    chip[n].run(cycle); // a timer has fired: bring the chips up to now
+            if (chip[0].irq | chip[1].irq) {
+                interrupt((uint16_t)(ram[0xfffe] | ram[0xffff] << 8), false);
+                advance(7);
+                continue;
+            }
+        }
+        if (pc == RETURN_PC) { // INIT has returned: the CPU waits for the next interrupt
+            uint32_t to = before(next_frame, target) ? next_frame : target;
+            if (irqs && before(due, to))
+                to = due + 1; // just past the timer's underflow, so run() sees it
+            jump(before(cycle, to) ? to : cycle + 1);
+            continue;
+        }
+        int c = step();
+        if (!c) {
+            ok = false;
+            break;
+        }
+        advance(c);
+        if (pc == RETURN_PC && in_vbi) { // PLAYER returned: back to the main program
+            y = pull();
+            x = pull();
+            a = pull();
+            p = (uint8_t)((pull() & ~0x10) | 0x20);
+            uint8_t lo = pull();
+            pc = (uint16_t)(lo | pull() << 8);
+            in_vbi = false;
+        }
+    }
+}
+
+void player::render()
+{
+    chip[0].count = chip[1].count = 0;
+    uint32_t target = rendered + FRAMES * POKEY_CYCLES;
+    if (inf.type == 'D' || inf.type == 'S')
+        render_main(target);
+    else
+        render_calls(target);
+    int chips = sides;
     for (int n = 0; n < chips; n++)
         chip[n].run(target);
     rendered = target;
-    const float k = POKEY_SCALE / POKEY_CYCLES;
+    const float k = POKEY_SCALE / POKEY_CYCLES / 8;
     for (int i = 0; i < FRAMES; i++)
         for (int ch = 0; ch < 2; ch++) {
-            pokey &c = chip[inf.stereo ? ch : 0];
+            pokey &c = chip[sides == 2 ? ch : 0];
             float v = i < c.count ? c.buf[i] * k : 0;
             // DC blocker (about 18 Hz): POKEY outputs only positive levels
             dc_out[ch] = v - dc_in[ch] + 0.998f * dc_out[ch];
@@ -247,7 +482,7 @@ void player::render()
 }
 
 // The Atari's memory map: RAM everywhere except the chips at 0xD000-0xD7FF.
-uint8_t player::rd(uint16_t addr)
+SAP_HOT uint8_t player::rd(uint16_t addr)
 {
     if ((addr & 0xf800) != 0xd000)
         return ram[addr];
@@ -263,6 +498,11 @@ uint8_t player::rd(uint16_t addr)
         pokey &c = chip[inf.stereo && addr & 0x10 ? 1 : 0];
         if (reg == 0x0a)
             return c.random(untimed ? 0 : op_cycle);
+        if (reg == 0x0e) { // IRQST: pending timer interrupts read as 0
+            if (!untimed)
+                c.run(op_cycle);
+            return (uint8_t)~c.irq;
+        }
         return 0xff;
     }
     case 0xd400: // ANTIC
@@ -274,23 +514,49 @@ uint8_t player::rd(uint16_t addr)
     }
 }
 
-void player::wr(uint16_t addr, uint8_t v)
+SAP_HOT void player::wr(uint16_t addr, uint8_t v)
 {
     if ((addr & 0xf800) != 0xd000) {
         ram[addr] = v;
         return;
     }
+    uint32_t t = untimed ? 0 : op_cycle;
     if ((addr & 0xff00) == 0xd200) {
-        pokey &c = chip[inf.stereo && addr & 0x10 ? 1 : 0];
-        c.write(untimed ? 0 : op_cycle, addr, v);
-    } else if ((addr & 0xff0f) == 0xd40a && !untimed) { // WSYNC: wait for the end of the scan line
-        cycle += LINE_CYCLES - op_cycle % LINE_CYCLES;
+        if (inf.stereo)
+            chip[addr & 0x10 ? 1 : 0].write(t, addr, v);
+        else
+            for (int n = 0; n < sides; n++) // with COVOX the one POKEY plays on both sides
+                chip[n].write(t, addr, v);
+    } else if ((addr & 0xff1f) == 0xd01f) { // CONSOL: bit 3 is the console speaker
+        speaker = v & 8;
+        update_extra();
+    } else if ((addr & 0xff00) == 0xd600 && inf.covox) {
+        covox[addr & 3] = v;
+        update_extra();
+    } else if ((addr & 0xff0f) == 0xd40a && !untimed) { // WSYNC: wait for horizontal blank (cycle 104)
+        uint32_t pos = linepos;
+        cycle += pos < 104 ? 104 - pos : LINE_CYCLES + 104 - pos;
+        linepos = 104;
     }
+}
+
+// COVOX and the console speaker, in the POKEY's output units (one volume step = 8): a COVOX side
+// (two DACs) swings as far as a channel at volume 32, the speaker as one at volume 8.
+void player::update_extra()
+{
+    uint32_t t = untimed ? 0 : op_cycle;
+    int spk = speaker ? 64 : 0;
+    if (sides == 1) {
+        chip[0].set_extra(t, spk);
+        return;
+    }
+    chip[0].set_extra(t, (covox[0] + covox[3]) / 2 + spk);
+    chip[1].set_extra(t, (covox[1] + covox[2]) / 2 + spk);
 }
 
 inline void nz(uint8_t &p, uint8_t v) { p = (uint8_t)((p & ~0x82) | (v & 0x80) | (v ? 0 : 2)); }
 
-void player::adc(uint8_t m)
+SAP_HOT void player::adc(uint8_t m)
 {
     unsigned c = p & 1;
     if (p & 8) { // decimal, as the NMOS 6502 does it
@@ -313,7 +579,7 @@ void player::adc(uint8_t m)
     nz(p, a);
 }
 
-void player::sbc(uint8_t m)
+SAP_HOT void player::sbc(uint8_t m)
 {
     if (!(p & 8)) {
         adc(m ^ 0xff);
@@ -331,7 +597,7 @@ void player::sbc(uint8_t m)
     a = (uint8_t)(hi << 4 | (lo & 15));
 }
 
-int player::step()
+SAP_HOT int player::step()
 {
     op_cycle = cycle;
     uint8_t op = ram[pc++];
@@ -497,6 +763,14 @@ int player::step()
         pc = (uint16_t)(lo | pull() << 8);
         return 6;
     }
+    case 0x00: // BRK: an interrupt through 0xFFFE with the B flag set, returning past its padding byte
+        pc++;
+        push(pc >> 8);
+        push(pc & 0xff);
+        push(p | 0x30);
+        p |= 4;
+        pc = (uint16_t)(ram[0xfffe] | ram[0xffff] << 8);
+        return 7;
     case 0x48: push(a); return 3;
     case 0x08: push(p | 0x30); return 3;
     case 0x68: nz(p, a = pull()); return 4;
@@ -561,6 +835,140 @@ int player::step()
             return 2;
         }
     }
+    // The NMOS 6502's stable undocumented opcodes (aaabbb11), which some players use:
+    // SLO RLA SRE RRA SAX LAX DCP ISC, and with an immediate ANC ALR ARR LXA AXS SBC.
+    if ((op & 3) == 3) {
+        int fn = op >> 5, mode = op >> 2 & 7;
+        if (mode == 2) { // immediate
+            uint8_t v = ram[pc++];
+            switch (fn) {
+            case 0: case 1: // ANC: AND, then C = N
+                nz(p, a &= v);
+                p = (uint8_t)((p & ~1) | a >> 7);
+                return 2;
+            case 2: // ALR: AND, LSR
+                a &= v;
+                p = (uint8_t)((p & ~1) | (a & 1));
+                nz(p, a >>= 1);
+                return 2;
+            case 3: { // ARR: AND, ROR; C = bit 6, V = bit 6 ^ bit 5
+                a &= v;
+                a = (uint8_t)(a >> 1 | (p & 1) << 7);
+                nz(p, a);
+                p = (uint8_t)((p & ~0x41) | (a >> 6 & 1) | ((a >> 6 ^ a >> 5) & 1) << 6);
+                return 2;
+            }
+            case 4: // ANE: unstable on the real chip
+                break;
+            case 5: // LXA: A = X = immediate (what most chips do)
+                nz(p, a = x = v);
+                return 2;
+            case 6: { // AXS: X = (A AND X) - immediate
+                uint8_t ax = a & x;
+                p = (uint8_t)((p & ~1) | (ax >= v ? 1 : 0));
+                nz(p, x = (uint8_t)(ax - v));
+                return 2;
+            }
+            default: // 0xEB: SBC #
+                sbc(v);
+                return 2;
+            }
+        } else {
+            bool lax = fn == 5, sax = fn == 4;
+            switch (mode) {
+            case 0: { // (zp,X)
+                uint8_t z = (uint8_t)(ram[pc++] + x);
+                ad = (uint16_t)(ram[z] | ram[(uint8_t)(z + 1)] << 8);
+                c = lax || sax ? 6 : 8;
+                break;
+            }
+            case 1:
+                ZP();
+                c = lax || sax ? 3 : 5;
+                break;
+            case 3:
+                ABS();
+                c = lax || sax ? 4 : 6;
+                break;
+            case 4: { // (zp),Y
+                if (sax) // SHA: unstable
+                    goto bad;
+                uint8_t z = ram[pc++];
+                uint16_t b = (uint16_t)(ram[z] | ram[(uint8_t)(z + 1)] << 8);
+                ad = (uint16_t)(b + y);
+                c = lax ? 5 + ((b ^ ad) & 0x100 ? 1 : 0) : 8;
+                break;
+            }
+            case 5: // zp,X (zp,Y for SAX and LAX)
+                if (lax || sax)
+                    ZPY();
+                else
+                    ZPX();
+                c = lax || sax ? 4 : 6;
+                break;
+            case 6:
+                if (sax) // SHS: unstable
+                    goto bad;
+                c = lax ? 4 : 7;
+                IDX(y, lax);
+                break;
+            default: // abs,X (abs,Y for LAX)
+                if (sax) // SHA: unstable
+                    goto bad;
+                c = lax ? 4 : 7;
+                if (lax)
+                    IDX(y, true);
+                else
+                    IDX(x, false);
+                break;
+            }
+            if (sax) {
+                wr(ad, a & x);
+                return c;
+            }
+            if (lax) {
+                nz(p, a = x = rd(ad));
+                return c;
+            }
+            uint8_t m = rd(ad), cin = p & 1;
+            switch (fn) {
+            case 0: // SLO: ASL, ORA
+                p = (uint8_t)((p & ~1) | m >> 7);
+                m = (uint8_t)(m << 1);
+                wr(ad, m);
+                nz(p, a |= m);
+                break;
+            case 1: // RLA: ROL, AND
+                p = (uint8_t)((p & ~1) | m >> 7);
+                m = (uint8_t)(m << 1 | cin);
+                wr(ad, m);
+                nz(p, a &= m);
+                break;
+            case 2: // SRE: LSR, EOR
+                p = (uint8_t)((p & ~1) | (m & 1));
+                m >>= 1;
+                wr(ad, m);
+                nz(p, a ^= m);
+                break;
+            case 3: // RRA: ROR, ADC
+                p = (uint8_t)((p & ~1) | (m & 1));
+                m = (uint8_t)(m >> 1 | cin << 7);
+                wr(ad, m);
+                adc(m);
+                break;
+            case 6: // DCP: DEC, CMP
+                wr(ad, --m);
+                cmp(a, m);
+                break;
+            default: // ISC: INC, SBC
+                wr(ad, ++m);
+                sbc(m);
+                break;
+            }
+            return c;
+        }
+    }
+bad:
     snprintf(error, sizeof error, "6502 opcode %02X at %04X", op, (uint16_t)(pc - 1));
     return 0;
 }

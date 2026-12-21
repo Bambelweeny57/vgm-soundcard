@@ -9,7 +9,8 @@
 // the average over its 32 machine cycles (output rate = machine clock / 32: 55420 Hz on PAL).
 //
 // Registers (write): 0/2/4/6 AUDF1-4 dividers, 1/3/5/7 AUDC1-4 (bits 7-5 distortion, bit 4 volume
-// only, bits 3-0 volume), 8 AUDCTL, 9 STIMER (restarts the dividers). Read: 0x0A RANDOM.
+// only, bits 3-0 volume), 8 AUDCTL, 9 STIMER (restarts the dividers), 0x0E IRQEN. Read: 0x0A
+// RANDOM, 0x0E IRQST. Timer interrupts: channels 1, 2 and 4 underflowing (IRQEN bits 0, 1, 2).
 //   AUDCTL bit 7: 9-bit noise instead of 17-bit    bit 3: ch 3 + 4 joined (16 bits, 4 the high byte)
 //          bit 6: ch 1 at 1.79 MHz                 bit 2: ch 1 high-passed by ch 3
 //          bit 5: ch 3 at 1.79 MHz                 bit 1: ch 2 high-passed by ch 4
@@ -17,6 +18,14 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
+
+// The emulation's hot functions run from internal RAM on the ESP32 (not from flash through the cache)
+#ifdef ESP_PLATFORM
+#include "esp_attr.h"
+#define SAP_HOT IRAM_ATTR
+#else
+#define SAP_HOT
+#endif
 
 namespace sap {
 
@@ -70,9 +79,11 @@ struct pokey {
     uint32_t next[4]; // machine cycle of each channel's next underflow
     uint32_t now;     // machine cycles done
     uint32_t sample_end, acc;
-    int level; // the sum of the audible channels' volumes now (0 to 60)
+    int level; // the output now: 8 x the audible channels' volumes (0 to 480), plus extra
+    int extra; // other sound mixed in on this side (COVOX, console speaker), in the same units
+    uint8_t irqen, irq; // enabled timer interrupts; those pending (IRQST reads them as 0 bits)
 
-    int32_t buf[512]; // finished samples: level x cycles over each sample (0 to 60 x 32)
+    int32_t buf[512]; // finished samples: level x cycles over each sample
     int count;
 
     void reset()
@@ -85,8 +96,9 @@ struct pokey {
         memset(hp, 0, sizeof hp);
         now = acc = 0;
         sample_end = POKEY_CYCLES;
-        level = 0;
+        level = extra = 0;
         count = 0;
+        irqen = irq = 0;
         for (int c = 0; c < 4; c++) {
             running[c] = true;
             next[c] = period(c);
@@ -97,28 +109,7 @@ struct pokey {
     bool joined01() const { return audctl & 0x10; }
     bool joined23() const { return audctl & 0x08; }
 
-    uint32_t period(int c) const
-    {
-        uint32_t base = audctl & 1 ? 114 : 28;
-        switch (c) {
-        case 0:
-            return audctl & 0x40 ? audf[0] + 4u : (audf[0] + 1u) * base;
-        case 1:
-            if (joined01()) {
-                uint32_t v = audf[0] | audf[1] << 8;
-                return audctl & 0x40 ? v + 7 : (v + 1) * base;
-            }
-            return (audf[1] + 1u) * base;
-        case 2:
-            return audctl & 0x20 ? audf[2] + 4u : (audf[2] + 1u) * base;
-        default:
-            if (joined23()) {
-                uint32_t v = audf[2] | audf[3] << 8;
-                return audctl & 0x20 ? v + 7 : (v + 1) * base;
-            }
-            return (audf[3] + 1u) * base;
-        }
-    }
+    uint32_t period(int c) const;
 
     // In 16-bit mode the low channel only feeds the high one: it makes no events of its own.
     void joins()
@@ -131,84 +122,24 @@ struct pokey {
         }
     }
 
-    int audible() const
-    {
-        int s = 0;
-        for (int c = 0; c < 4; c++) {
-            int vol = audc[c] & 15;
-            if (!vol)
-                continue;
-            int bit = audc[c] & 0x10 ? 1 : out[c];
-            if (c == 0 && audctl & 4)
-                bit ^= hp[0];
-            if (c == 1 && audctl & 2)
-                bit ^= hp[1];
-            if (bit)
-                s += vol;
-        }
-        return s;
-    }
+    int audible() const;
 
-    void underflow(int c)
-    {
-        next[c] += period(c);
-        uint8_t ctl = audc[c];
-        if (ctl & 0x80 || poly.p5[now % 31]) { // bit 7 clear: only where the 5-bit noise is 1
-            if (ctl & 0x20)
-                out[c] ^= 1; // pure tone
-            else
-                out[c] = ctl & 0x40 ? poly.p4[now % 15] : audctl & 0x80 ? poly.p9[now % 511] : poly.bit17(now);
-        }
-        if (c == 2)
-            hp[0] = out[0];
-        if (c == 3)
-            hp[1] = out[1];
-    }
+    void underflow(int c);
 
     // Runs the chip up to machine cycle t, finishing samples into buf as it goes.
-    void run(uint32_t t)
-    {
-        while ((int32_t)(t - now) > 0) {
-            uint32_t stop = (int32_t)(sample_end - t) < 0 ? sample_end : t;
-            for (int c = 0; c < 4; c++)
-                if (running[c] && (int32_t)(next[c] - stop) < 0)
-                    stop = next[c];
-            acc += level * (stop - now);
-            now = stop;
-            bool changed = false;
-            for (int c = 0; c < 4; c++)
-                if (running[c] && next[c] == now) {
-                    underflow(c);
-                    changed = true;
-                }
-            if (changed)
-                level = audible();
-            if (now == sample_end) {
-                if (count < (int)(sizeof buf / sizeof buf[0]))
-                    buf[count++] = (int32_t)acc;
-                acc = 0;
-                sample_end += POKEY_CYCLES;
-            }
-        }
-    }
+    void run(uint32_t t);
+
+    // The machine cycle of the next underflow of a timer whose interrupt is enabled (far ahead if none).
+    uint32_t next_irq() const;
 
     // A register write at machine cycle t (not before the last one).
-    void write(uint32_t t, int reg, uint8_t v)
+    void write(uint32_t t, int reg, uint8_t v);
+
+    // Sound from outside the chip (COVOX, the console speaker) changing at machine cycle t.
+    void set_extra(uint32_t t, int v)
     {
         run(t);
-        reg &= 15;
-        if (reg < 8) {
-            if (reg & 1)
-                audc[reg >> 1] = v;
-            else
-                audf[reg >> 1] = v; // the divider picks it up at its next underflow, as on the chip
-        } else if (reg == 8) {
-            audctl = v;
-            joins();
-        } else if (reg == 9) { // STIMER
-            for (int c = 0; c < 4; c++)
-                next[c] = now + period(c);
-        }
+        extra = v;
         level = audible();
     }
 

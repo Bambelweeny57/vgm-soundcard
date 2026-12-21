@@ -120,8 +120,20 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Atari memory map, chips at 0xD000-0xD7FF: RANDOM, VCOUNT, PAL, WSYNC) and feeds `src/pokey.h`
       (ours, event driven: jumps between channel underflows and averages each sample over 32
       machine cycles; output clock / 32 = 55420 Hz PAL). Stereo: POKEY at 0xD200 left, 0xD210 right.
-      Types B and C only (D, S, R not yet). The standalone plays every song of a .sap in turn, each
-      for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17%, core 0 unused.
+      Types B, C, D and S (2026-12-21, from the SAP spec, asap.sourceforge.net/sap-format.html):
+      D = INIT is the main program (I flag clear), PLAYER (optional) interrupts it every FASTPLAY
+      lines with all registers saved, the first call before INIT's first instruction; S = no
+      PLAYER, every FASTPLAY lines (default 78) 0x45 counts down and 0xB07B up when it hits 0.
+      POKEY timer IRQs via 0xFFFE, BRK, the stable undocumented 6502 opcodes (LAX SAX SLO RLA SRE
+      RRA DCP ISC ANC ALR ARR AXS LXA, SBC EB), ANTIC refresh (9 of 114 cycles a line), WSYNC to
+      cycle 104, the console speaker (CONSOL bit 3) and COVOX (tag COVOX D600). RETURN_PC is
+      0xD210: ripped players do INC $0101,X on the pushed return address and end with RTI, so its
+      low byte must not be 0xFF. Checks: `tools/pc/sap_tests.py` (hand-made tunes, pitch exact)
+      and `tools/pc/sapcheck.cpp` over all of ASMA (2025-12-20, downloaded to
+      D:/Github/Tools/_dl/asma, not in git): every C, D (751) and S (7) tune plays; 15 of 3824 B
+      don't (Ezcan Kemal's and 2 others' PLAYER never returns, Questron runs into BRK at 0, 6
+      silent, Arex's header lacks INIT/PLAYER). Not done: type R. The standalone plays every song of a .sap in turn, each
+      for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17% (Yoomp) to ~70% (Ghostbusters, D, NTSC; was 98% before the hot code went to IRAM, timers were checked only when due and idle D/S jumps to the next IRQ), core 0 unused. D and S tunes confirmed by ear 2026-12-21 ("sounds great"; Ghostbusters "perfect", sample voice included).
       vgmplay.cpp's output (filter, level, button, I2S) is now `output`, shared by vgm_play and
       sap_play. PC: tools/pc/saprender.cpp. The user's six "Yoomp (n).sap" were one file (6 songs).
 - [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and

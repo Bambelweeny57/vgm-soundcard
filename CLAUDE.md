@@ -133,7 +133,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       D:/Github/Tools/_dl/asma, not in git): every C, D (751) and S (7) tune plays; 15 of 3824 B
       don't (Ezcan Kemal's and 2 others' PLAYER never returns, Questron runs into BRK at 0, 6
       silent, Arex's header lacks INIT/PLAYER). Not done: type R. The standalone plays every song of a .sap in turn, each
-      for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17% (Yoomp) to ~70% (Ghostbusters, D, NTSC; was 98% before the hot code went to IRAM, timers were checked only when due and idle D/S jumps to the next IRQ), core 0 unused. Ghostbusters, Aquanaut (S) and others confirmed by ear 2026-12-21 ("perfect", sample voice included).
+      for its TIME, then a 5 s fade if it loops; hold BOOT = next song. Core 1 ~17% (Yoomp) to ~70% (Ghostbusters, D, NTSC; was 98% before the hot code went to IRAM, timers were checked only when due and idle D/S jumps to the next IRQ), core 0 unused. D and S tunes confirmed by ear 2026-12-21 ("sounds great"; Ghostbusters "perfect", sample voice included).
       vgmplay.cpp's output (filter, level, button, I2S) is now `output`, shared by vgm_play and
       sap_play. PC: tools/pc/saprender.cpp. The user's six "Yoomp (n).sap" were one file (6 songs).
 - [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and

@@ -146,8 +146,19 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       (KiCad had never saved it). A stripboard layout was tried and dropped (too many wires: the
       4050s mix inputs and outputs on both sides). An Interface 2 style EPROM instead of the
       loader was considered and dropped: the user wants the loader (program on the SD card).
-      Next: stage 1 on the user's plug-in breadboard (`hardware/breadboard.md`: U1, U3, U5, U6,
-      ESP32 on its own USB), then replies (U2, U4), then the loader; PCB order once those work.
+      Breadboard dropped 2026-12-21 (user: "a million connections"; U1 programmed, U3 and the
+      Spectrum breakout were wired): the PCB goes straight to order, with the zx-tang-hd boards
+      and the HCT parts in the new year; if it doesn't work it is the test bed for rev 2. The
+      test order stays the same on the PCB: stage 1 (mailbox, BOOT jumper off, U2 and U4 out of
+      their sockets), then replies, then the loader (`hardware/breadboard.md` "Testing").
+      Signature on the back (2026-12-21, user's wish, as on the ZXEightyZON): the Submeson Brain
+      logo (footprint SBCLogo, copied from zxeightyzon/src/SBCLogo.pretty, silkscreen) with
+      "VGM Sound Card rev 1.0 / Designed by Bambelweeny57 / for Submeson Brain Corporation",
+      between the ESP32's header rows. `gen_pcb.py --signature` places it on the routed board,
+      clears stitching vias from under it and refills (route_pcb.py leaves that area clear).
+      Removing items through KiCad 10's Python binding breaks it for the rest of the run (types
+      lost, crashes on board.Zones()): update items in place, and refill with kicad-cli
+      (`pcb drc --refill-zones --save-board`).
       PCB laid out and routed 2026-12-20 with the user (hardware/README.md "PCB"): gen_pcb.py
       (placement table, user moved parts in KiCad and it was read back), route_pcb.py
       (Freerouting 2.6 needs Java 25: portable JRE in D:/Github/Tools/jre25, jar in

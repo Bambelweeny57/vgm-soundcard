@@ -261,6 +261,9 @@ Made by scripts, run with KiCad's Python (`C:/Program Files/KiCad/10.0/bin/pytho
    run where clearance allows, and cuts square corners to 45 degrees. Then it pours GND, adds
    the stitching vias, runs DRC and renders both sides. `--tracks-from other.kicad_pcb`
    copies an earlier routing instead, after changes that move no pads.
+   `gen_pcb.py --signature` only (re)places the signature on the back of the routed board: the
+   Submeson Brain logo (as on the ZXEightyZON) with the name, rev and designer, between the
+   ESP32's header rows. It clears the stitching vias from under it, refills and runs DRC.
 3. `export_fab.py` writes the Gerber and drill files and zips them:
    `kicad/fab/vgm-soundcard-gerbers.zip`.
 

@@ -15,6 +15,8 @@ import subprocess
 
 import pcbnew
 
+from gen_pcb import in_boxes, signature_boxes  # noqa: E402  no stitching vias under the signature
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "vgm-soundcard"
 KICAD_CLI = "C:/Program Files/KiCad/10.0/bin/kicad-cli.exe"
@@ -483,6 +485,7 @@ def stitch(board, zones, pitch=5.0, edge=2.0):
     x0, y0 = pcbnew.ToMM(bb.GetLeft()) + edge, pcbnew.ToMM(bb.GetTop()) + edge
     x1, y1 = pcbnew.ToMM(bb.GetRight()) - edge, pcbnew.ToMM(bb.GetBottom()) - edge
     r = POWER["via_diameter"] / 2 + 0.05
+    sig = signature_boxes(board)
     n = 0
     y = y0
     while y <= y1:
@@ -490,7 +493,7 @@ def stitch(board, zones, pitch=5.0, edge=2.0):
         while x <= x1:
             pts = [(x, y)] + [(x + dx * r, y + dy * r) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1),
                                                                      (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7))]
-            if not in_keepout(x, y) and all(z.HitTestFilledArea(z.GetLayer(), pcbnew.VECTOR2I(mm(px), mm(py)))
+            if not in_keepout(x, y) and not in_boxes(sig, x, y) and all(z.HitTestFilledArea(z.GetLayer(), pcbnew.VECTOR2I(mm(px), mm(py)))
                    for z in zones for px, py in pts):
                 v = pcbnew.PCB_VIA(board)
                 v.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))

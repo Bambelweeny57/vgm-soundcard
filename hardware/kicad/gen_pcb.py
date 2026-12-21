@@ -13,6 +13,12 @@ and written to the project library vgm_soundcard.pretty, which the schematic poi
 
 Writes the board and a picture of it (vgm-soundcard-top.png, rendered by kicad-cli).
 Overwrites the board: once routing starts by hand in KiCad, stop running this.
+
+    "C:/Program Files/KiCad/10.0/bin/python.exe" gen_pcb.py --signature
+
+only (re)places the signature on the back of the existing board (the Submeson Brain logo, copied
+from the ZXEightyZON into vgm_soundcard.pretty, and the name, rev and designer under it), leaving
+the parts and tracks alone, and renders the back (vgm-soundcard-bottom.png).
 """
 import os
 import subprocess
@@ -65,6 +71,12 @@ PLACE = {
 
 # reference labels moved from where the footprint puts them: offset from the part's origin, mm
 REF_AT = {"C3": (-2.5, -2.5)}     # C3 is turned round but labelled above, like C1 and C2
+
+# the signature on the back, as on the ZXEightyZON: logo (10 x 10 mm) with the lines centred under
+# it, between the ESP32's header rows (no pads there on either side: x 33.5-64.5, y 58-79.5)
+SIGNATURE = ("VGM Sound Card rev 1.0", "Designed by Bambelweeny57", "for Submeson Brain Corporation")
+SIGN_AT = (49.0, 64.0)      # the logo's centre; the text starts 1 mm under it
+SIGN_TEXT = 1.0             # text height, mm (line 0.15 mm: the board maker's minimum)
 
 # outlines of the boards that plug in (silkscreen): (label, x1, y1, x2, y2)
 OUTLINES = [
@@ -220,6 +232,81 @@ def write_library():
         io.FootprintSave(LOCAL_LIB, fp)
 
 
+def signature(board):
+    """Puts the logo and the signature lines on the back, or moves those already there (updated
+    in place: removing items makes the KiCad 10 Python binding lose track of types)."""
+    x, y = SIGN_AT
+    fp = next((f for f in board.GetFootprints() if f.GetFPID().GetLibItemName() == "SBCLogo"), None)
+    if fp is None:
+        fp = pcbnew.FootprintLoad(LOCAL_LIB, "SBCLogo")
+        fp.SetFPID(pcbnew.LIB_ID("vgm_soundcard", "SBCLogo"))
+        fp.SetReference("G1")
+        board.Add(fp)
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+    fp.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
+    t = next((d for d in board.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT) and "Submeson" in d.GetText()), None)
+    if t is None:
+        t = pcbnew.PCB_TEXT(board)
+        board.Add(t)
+    t.SetText("\n".join(SIGNATURE))
+    t.SetLayer(pcbnew.B_SilkS)
+    t.SetTextSize(pcbnew.VECTOR2I(mm(SIGN_TEXT), mm(SIGN_TEXT)))
+    t.SetTextThickness(mm(0.15))
+    t.SetMirrored(True)
+    t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_TOP)
+    t.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y + 6.0)))
+
+
+def signature_boxes(board, margin=0.6):
+    """Where the signature is (logo and text, with a margin), as (x1, y1, x2, y2) in mm: kept
+    clear of stitching vias, which would show through the silkscreen as bumps."""
+    boxes = []
+    items = [fp for fp in board.GetFootprints() if fp.GetFPID().GetLibItemName() == "SBCLogo"]
+    items += [d for d in board.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT) and "Submeson" in d.GetText()]
+    for it in items:
+        bb = it.GetBoundingBox(False) if isinstance(it, pcbnew.FOOTPRINT) else it.GetBoundingBox()
+        boxes.append((bb.GetLeft() / 1e6 - margin, bb.GetTop() / 1e6 - margin,
+                      bb.GetRight() / 1e6 + margin, bb.GetBottom() / 1e6 + margin))
+    return boxes
+
+
+def in_boxes(boxes, x, y):
+    return any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in boxes)
+
+
+def clear_stitching(board):
+    """Removes the GND stitching vias (no track ends on them) under the signature."""
+    boxes = signature_boxes(board)
+    ends = {(p.x, p.y) for t in board.GetTracks() if t.GetClass() == "PCB_TRACK" for p in (t.GetStart(), t.GetEnd())}
+    gone = [v for v in board.GetTracks() if v.GetClass() == "PCB_VIA" and v.GetNetname() == "GND"
+            and (v.GetPosition().x, v.GetPosition().y) not in ends
+            and in_boxes(boxes, v.GetPosition().x / 1e6, v.GetPosition().y / 1e6)]
+    for v in gone:
+        board.Remove(v)
+    return len(gone)
+
+
+def signature_only():
+    path = os.path.join(HERE, NAME + ".kicad_pcb")
+    board = pcbnew.LoadBoard(path)
+    signature(board)
+    for x1, y1, x2, y2 in signature_boxes(board):
+        print(f"signature x {x1:.1f}..{x2:.1f}, y {y1:.1f}..{y2:.1f} (with margin)")
+    print("stitching vias removed from under it:", clear_stitching(board))
+    board.Save(path)
+    # refill the GND pours where the vias were, and check: by kicad-cli (after Remove() the
+    # binding crashes on board.Zones())
+    drc = os.path.join(HERE, NAME + "-drc.txt")
+    subprocess.run([KICAD_CLI, "pcb", "drc", "--refill-zones", "--save-board", "--schematic-parity",
+                    "-o", drc, path], check=True, capture_output=True)
+    print("DRC:", drc)
+    png = os.path.join(HERE, NAME + "-bottom.png")
+    subprocess.run([KICAD_CLI, "pcb", "render", "--side", "bottom", "--width", "1600", "--height", "1500",
+                    "--quality", "basic", "-o", png, path], check=True, capture_output=True)
+    print("signature ->", path, "\npicture:", png)
+
+
 def main():
     write_library()
     comps, nets = netlist()
@@ -290,6 +377,8 @@ def main():
         t.SetTextSize(pcbnew.VECTOR2I(mm(1.2), mm(1.2)))
         board.Add(t)
 
+    signature(board)
+
     # pads on the schematic but not on a footprint, or the other way round
     have = {(fp.GetReference(), p.GetNumber()) for fp in board.GetFootprints() for p in fp.Pads()}
     missing = [rp for rp in pad_net if rp not in have]
@@ -306,4 +395,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    signature_only() if "--signature" in sys.argv else main()

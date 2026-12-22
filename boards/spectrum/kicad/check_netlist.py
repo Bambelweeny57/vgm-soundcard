@@ -4,7 +4,7 @@
 
 Exports the netlist with kicad-cli, then checks every pin of every part: the net it is on, and
 that the pins meant to be unconnected are. The table is CONNECTIONS in gen_schematic.py, which
-follows hardware/README.md.
+follows boards/spectrum/README.md.
 """
 import os
 import subprocess

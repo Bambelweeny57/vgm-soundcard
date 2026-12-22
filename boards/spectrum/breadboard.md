@@ -90,7 +90,7 @@ pin 11), and D0 and D1 to two places each (U3 and U1): use a breadboard row to s
    `pio run -e spectrum_test -t upload --upload-port COM12`, then `pio device monitor -p COM12`.
    It prints `VGM sound card, Spectrum stage 1: mailbox test` and the levels of RXF, FULL and
    /RESET. While the Spectrum is off they can read anything, and it may print `Spectrum reset`.
-2. Switch the Spectrum on and load `spectrum/mailbox_test.tap` from TouchDuino (`LOAD ""`).
+2. Switch the Spectrum on and load `boards/spectrum/z80/mailbox_test.tap` from TouchDuino (`LOAD ""`).
    The monitor prints `Spectrum reset` as the Spectrum starts, and the Spectrum shows
    `Port 7F: xx  busy no  reply no`. The hex value xx changes on its own: D2-D7 aren't driven
    by anything, so only busy (D0) and reply (D1) mean something.

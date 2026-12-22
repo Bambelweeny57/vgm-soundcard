@@ -4,10 +4,10 @@ PC's speakers. See tools/pc/README.md.
     python tools/pc/cardemu.py [--sd vgm] [--no-loader]
 
 It starts ZEsarUX (a 128K) and works with it over its remote protocol (ZRCP):
-- the loader: after every reset, spectrum/menu.bin is put in RAM at 0x8000 and run;
+- the loader: after every reset, boards/spectrum/z80/menu.bin is put in RAM at 0x8000 and run;
 - ports 0x3F and 0x7F are answered by breakpoint actions inside ZEsarUX (see ACTIONS), so the
   Spectrum runs at full speed. Replies go into A, so only IN A,(n) works, as the menu uses;
-- the commands (spectrum/PROTOCOL.md) work on a folder of the PC (--sd, the repo's vgm/ by
+- the commands (boards/spectrum/z80/PROTOCOL.md) work on a folder of the PC (--sd, the repo's vgm/ by
   default) as if it were the SD card, and tunes play through tools/pc/vgmstream.exe, which runs
   the firmware's own engine.
 """
@@ -27,7 +27,7 @@ from ctypes import wintypes
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ZESARUX = os.environ.get("ZESARUX", "D:/Github/Tools/zesarux/ZEsarUX_windows-13.0/zesarux.exe")
 VGMSTREAM = os.path.join(ROOT, "build", "pc", "vgmstream.exe")
-MENU = os.path.join(ROOT, "spectrum", "menu.bin")
+MENU = os.path.join(ROOT, "boards", "spectrum", "z80", "menu.bin")
 MENU_AT = 0x8000
 VERSION = 1
 NAME = "VGM sound card (emulated)"
@@ -535,8 +535,8 @@ def main():
     ap.add_argument("--no-loader", action="store_true",
                     help="as with the BOOT jumper off: the Spectrum starts BASIC, load programs from tape")
     ap.add_argument("--bytes", action="store_true",
-                    help="only print the bytes that arrive, like the stage 1 firmware (for spectrum/mailbox_test.tap)")
-    ap.add_argument("--tape", help="a .tap to load at start (with --no-loader), e.g. spectrum/mailbox_test.tap")
+                    help="only print the bytes that arrive, like the stage 1 firmware (for boards/spectrum/z80/mailbox_test.tap)")
+    ap.add_argument("--tape", help="a .tap to load at start (with --no-loader), e.g. boards/spectrum/z80/mailbox_test.tap")
     ap.add_argument("--zesarux", default=ZESARUX)
     ap.add_argument("--no-launch", action="store_true", help="ZEsarUX is already running")
     ap.add_argument("--mute", action="store_true", help="play at volume 0")
@@ -544,7 +544,7 @@ def main():
     global MUTE
     MUTE = a.mute
     for f, how in ((VGMSTREAM, "build it: see tools/pc/README.md"),
-                   (a.menu, "assemble spectrum/menu.asm with sjasmplus")):
+                   (a.menu, "assemble boards/spectrum/z80/menu.asm with sjasmplus")):
         if not os.path.isfile(f):
             sys.exit("%s is missing: %s" % (f, how))
 

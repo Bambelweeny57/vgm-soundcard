@@ -6,7 +6,7 @@ both do all of this.
 
 ## Bytes
 
-The mailbox moves one byte at a time (see `hardware/README.md`):
+The mailbox moves one byte at a time (see `boards/spectrum/README.md`):
 
 ```
 send:   in a,(0x7F) / and 1 / jr nz,send / ld a,b / out (0x3F),a     ; D0 = 1: the card is busy

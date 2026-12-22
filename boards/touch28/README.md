@@ -36,7 +36,7 @@ Status: built and working. Everything below was checked on the real board.
 
 All of these are wired on the board itself: there is nothing to connect except the speakers. They
 are taken from Waveshare's demo code and schematic, and are listed in
-[`src/touch28/pins.h`](../src/touch28/pins.h).
+[`src/touch28/pins.h`](../../src/touch28/pins.h).
 
 ## Using it
 
@@ -103,7 +103,7 @@ The screen uses [LVGL](https://lvgl.io) 8.3.11. The ESP-IDF component manager do
 `managed_components/` (not in git), and `dependencies.lock` pins the version. Only the `touch28`
 build includes it:
 
-- The top `CMakeLists.txt` adds `touch28/lvgl_dep` (this folder) as a component.
+- The top `CMakeLists.txt` adds `boards/touch28/lvgl_dep` (in this folder) as a component.
 - It also adds `sdkconfig.touch28.defaults` (LVGL settings, fonts, USB console).
 
 The other firmwares are left as they were.
@@ -158,17 +158,17 @@ flowchart LR
   So if SD mode fails, the card is mounted in SPI mode on the same pins.
 - **Screen setup:** portrait with the USB at the bottom needs the X axis mirrored, BGR colour order and
   inverted colours. Waveshare's own ST7789T3 setup commands (in
-  [`src/touch28/display.c`](../src/touch28/display.c)) set little-endian pixels, so LVGL needs no
+  [`src/touch28/display.c`](../../src/touch28/display.c)) set little-endian pixels, so LVGL needs no
   byte swap.
 
 ## Files
 
-- [`src/touch28/`](../src/touch28/): the firmware.
+- [`src/touch28/`](../../src/touch28/): the firmware.
   - `main.c`: the player task, playlist, tags and TF card.
   - `ui.c`: the browser and player screen.
   - `display.c`: the screen, backlight and touch.
   - `settings.c`: the remembered settings.
   - `led.c`: the disco light colour.
   - `pins.h`, `card.cmake`: the pins and the build list.
-- `touch28/lvgl_dep/` (this folder): pulls in LVGL for this build only.
-- [`sdkconfig.touch28.defaults`](../sdkconfig.touch28.defaults): its ESP-IDF settings.
+- `boards/touch28/lvgl_dep/` (in this folder): pulls in LVGL for this build only.
+- [`sdkconfig.touch28.defaults`](../../sdkconfig.touch28.defaults): its ESP-IDF settings.

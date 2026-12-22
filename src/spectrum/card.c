@@ -1,6 +1,6 @@
-// The VGM sound card driven by a ZX Spectrum: the commands of spectrum/PROTOCOL.md (version 1),
+// The VGM sound card driven by a ZX Spectrum: the commands of boards/spectrum/z80/PROTOCOL.md (version 1),
 // answered through the mailbox (mailbox.c), tunes played by the same player as the standalone
-// firmware (vgmplay.cpp), and the menu (spectrum/menu.asm) fed into the Spectrum's RAM by the
+// firmware (vgmplay.cpp), and the menu (boards/spectrum/z80/menu.asm) fed into the Spectrum's RAM by the
 // loader at power-on and at every reset. tools/pc/cardemu.py does the same on a PC.
 //
 // One task (the card task, core 0) owns everything: it takes events from a queue (bytes from

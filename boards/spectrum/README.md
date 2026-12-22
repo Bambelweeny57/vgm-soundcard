@@ -80,7 +80,7 @@ Sources in `gal/src`, built with `gal/tools/cupl.bat` (WinCUPL), and tested with
 `gal/.vscode` do both: open the `gal` folder.
 
 ```
-cd hardware/gal/src
+cd boards/spectrum/gal/src
 cmd /c ..\tools\cupl.bat mailbox.pld
 python ..\tools\galsim.py mailbox
 ```

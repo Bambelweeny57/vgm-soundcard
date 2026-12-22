@@ -1,5 +1,5 @@
-// Stage 1 mailbox test (hardware/breadboard.md): receives the bytes the Spectrum writes to port
-// 0x3F and reports them on the serial monitor. The Spectrum side is spectrum/mailbox_test.asm.
+// Stage 1 mailbox test (boards/spectrum/breadboard.md): receives the bytes the Spectrum writes to port
+// 0x3F and reports them on the serial monitor. The Spectrum side is boards/spectrum/z80/mailbox_test.asm.
 //
 // One task on core 1 does nothing but the handshake: wait for RXF, read D0-D7, raise ACK until
 // RXF goes low, drop ACK. The bytes go through a ring buffer to a task on core 0 that prints them:

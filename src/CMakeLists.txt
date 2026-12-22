@@ -1,7 +1,7 @@
 # One firmware per card. platformio.ini picks the card with -DVGM_CARD=... (cmake_extra_args):
 #   (none)     the standalone player: plays the SD card's VGM files on its own
 #   <card>     a card driven by another computer: its sources, pins and the files built into it
-#              are in src/<card>/card.cmake (spectrum: the ZX Spectrum card, hardware/; touch28:
+#              are in src/<card>/card.cmake (spectrum: the ZX Spectrum card, boards/spectrum/; touch28:
 #              the touch screen player on a Waveshare ESP32-S3-Touch-LCD-2.8, its own board)
 set(player_srcs "led.c" "vgmfile.c" "vgmplay.cpp" "engine.cpp" "sap.cpp")
 if(VGM_CARD)

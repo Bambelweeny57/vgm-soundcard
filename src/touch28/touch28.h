@@ -40,6 +40,7 @@ int player_index(int *count); // the tune's place in its list (-1 if none)
 extern volatile uint32_t disco_rgb; // 0xRRGGBB, each 0 to about 63
 
 extern bool sd_ok; // the TF card mounted
+extern char sd_label[12]; // its volume name ("VGM"), or empty
 
 // settings.c: what is remembered over a power-off (NVS)
 typedef struct {
@@ -52,3 +53,15 @@ void settings_save(const settings *s);
 
 // ui.c: the file browser and the player screen; runs the UI task (core 0) and returns
 void ui_start(void);
+void ui_save_now(void); // write the settings at once (before switching off)
+
+// power.c: the battery level, USB power and charging, the PWR button (hold 2 s: off)
+typedef struct {
+    int mv; // the battery's voltage (smoothed)
+    int percent;
+    bool usb; // a PC on the USB port, or the battery voltage rising (a charger)
+    bool battery; // show the battery (false: no LiPo, or a full one on USB: show USB)
+    bool charging; // USB, and the battery not full yet
+} power_info;
+extern volatile power_info power;
+void power_init(void);

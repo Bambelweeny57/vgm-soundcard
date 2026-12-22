@@ -10,7 +10,7 @@ Status: built and working. Everything below was checked on the real board.
 
 | The file browser | The player screen |
 |---|---|
-| ![The file browser in the Space Harrier folder](screenshots/browser.png) | ![The player screen playing Space Harrier's theme](screenshots/player.png) |
+| ![The file browser at the top of the card, named VGM](screenshots/browser.png) | ![The player screen playing Space Harrier's theme](screenshots/player.png) |
 
 These are screenshots taken from the board itself (see "Screenshots" below), at the screen's real size.
 
@@ -24,7 +24,9 @@ These are screenshots taken from the board itself (see "Screenshots" below), at 
 - **TF card:** in SD mode, 1 bit wide.
 - **USB-C:** goes straight to the ESP32-S3's own USB, for flashing and the serial console.
   No driver needed.
-- Also on the board, not used here: an IMU, a real-time clock and a battery charger.
+- **Battery:** a connector for a LiPo cell, with a charger that runs from USB. The PWR button
+  switches the board on and off when it runs from the battery.
+- Also on the board, not used here: an IMU and a real-time clock.
 
 ### Pins
 
@@ -39,6 +41,8 @@ These are screenshots taken from the board itself (see "Screenshots" below), at 
 | | DC | 41 | | | D0 | 16 |
 | | RST | 39 | | | D3 | 21 |
 | | Backlight | 5 | | Power | Hold | 7 |
+| | | | | | PWR button | 6 |
+| | | | | | Battery (ADC) | 8 |
 
 All of these are wired on the board itself: there is nothing to connect except the speakers. They
 are taken from Waveshare's demo code and schematic, and are listed in
@@ -48,15 +52,38 @@ are taken from Waveshare's demo code and schematic, and are listed in
 
 1. Copy `.vgm`, `.vgz` or `.sap` files to a FAT32 TF card. Folders are fine: the browser
    shows them all, so you can sort tunes by system or game.
-2. Turn the volume knob down, then power the board from USB.
+2. Turn the volume knob down, then power the board from USB, or press PWR when it runs from
+   a LiPo.
 3. Pick a tune and use the player screen, described below.
 
 The board remembers the volume, the filter and the folder you were in, even after a power-off. It saves
 them a few seconds after the last change.
 
+### Power and the battery
+
+- **Switching off:** hold PWR for 2 seconds. The music stops, the settings are saved and the
+  board switches off. On USB power it can't switch itself off: it goes dark and silent until PWR
+  is pressed again, then starts up afresh.
+- **The battery icon** at the right of both top bars:
+  - **On the battery:** a battery filled to its level, with its percentage. The fill is green,
+    amber at 30% and below, and red at 12% and below.
+  - **Charging:** the same, with a lightning bolt through it.
+  - **On USB with no LiPo, or a full one:** a green USB plug.
+
+  The percentage comes from the battery's voltage on a typical LiPo curve, so it is good to about
+  10%. Nothing on the board tells the ESP32 directly that USB is plugged in or that the battery is
+  charging, so it works these out:
+  - **USB:** a PC on the USB port, or a battery voltage that keeps rising (a plain USB charger).
+  - **Charging:** on USB, and the battery below 4.15 V.
+  - **No LiPo:** the charger then holds the battery pin at 4.2 V, just like a full LiPo, so the two
+    look the same and both show the USB plug.
+
 ### The file browser
 
-- The browser lists the folders first, then the tunes, each in A to Z order.
+- The browser lists the folders (yellow icons) first, then the tunes (light blue notes), each in A
+  to Z order.
+- The top bar shows the folder's name. At the top of the card it shows the card's own name (the
+  volume label you gave it), with a light purple SD card icon.
 - Tap a folder to open it, or **..** to go back up one.
 - A long folder is shown 80 entries at a time, with **More** and **Previous** rows.
 - Tap a tune to play it. The tunes in its folder become the playlist: when one ends, the next
@@ -68,6 +95,7 @@ them a few seconds after the last change.
 - **Top bar:**
   - **Files** goes back to the browser.
   - The tune's place in the playlist (for example 3 / 12).
+  - The battery or USB icon.
   - The **filter** button steps the output low-pass filter: Off, 16k (the default) and 10k.
 - **Tags:** the title (it scrolls if it is too long), the game, the system and date, the
   composer, and the sound chips used. These come from the VGM file's GD3 tags or the SAP file's
@@ -192,6 +220,9 @@ flowchart LR
 - **TF card in SPI mode:** a card that an earlier program used in SPI mode stays in that mode until its
   power goes off. Flashing or a reset doesn't clear it, and the card then only answers in SPI mode.
   So if SD mode fails, the card is mounted in SPI mode on the same pins.
+- **The card's name:** ESP-IDF builds FatFs without its label function, so the firmware reads the
+  name from the card itself: the volume entry in the root folder (where Windows keeps it), or
+  else the boot sector's copy.
 - **Screen setup:** portrait with the USB at the bottom needs the X axis mirrored, BGR colour order and
   inverted colours. Waveshare's own ST7789T3 setup commands (in
   [`src/touch28/display.c`](../../src/touch28/display.c)) set little-endian pixels, so LVGL needs no
@@ -204,6 +235,7 @@ flowchart LR
   - `ui.c`: the browser and player screen.
   - `display.c`: the screen, backlight and touch.
   - `settings.c`: the remembered settings.
+  - `power.c`: the battery level, USB and charging, and the PWR button.
   - `led.c`: the disco light colour.
   - `pins.h`, `card.cmake`: the pins and the build list.
 - In this folder:

@@ -11,6 +11,7 @@
 #include "freertos/task.h"
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
+#include "esp_heap_caps.h"
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"
 #include "board.h"
@@ -240,6 +241,63 @@ static void player_task(void *arg)
     }
 }
 
+char sd_label[12]; // the card's volume name ("VGM"), or empty
+
+static uint16_t le16(const uint8_t *p) { return p[0] | p[1] << 8; }
+static uint32_t le32(const uint8_t *p) { return le16(p) | (uint32_t)le16(p + 2) << 16; }
+
+// The card's volume name. FatFs here is built without f_getlabel, so it is read from the card:
+// the volume entry in the root folder (where Windows keeps it), else the boot sector's copy.
+static void read_label(sdmmc_card_t *card)
+{
+    uint8_t *s = heap_caps_malloc(512, MALLOC_CAP_DMA);
+    if (!s)
+        return;
+    uint32_t start = 0; // the partition's first sector (0: no partition table)
+    if (sdmmc_read_sectors(card, s, 0, 1) != ESP_OK)
+        goto done;
+    if (!(s[0] == 0xEB || s[0] == 0xE9) && s[510] == 0x55 && s[511] == 0xAA) {
+        start = le32(s + 446 + 8); // the first partition
+        if (sdmmc_read_sectors(card, s, start, 1) != ESP_OK)
+            goto done;
+    }
+    uint32_t bytes = le16(s + 11), per_cluster = s[13], reserved = le16(s + 14), fats = s[16];
+    uint32_t root_entries = le16(s + 17), fat_size = le16(s + 22) ? le16(s + 22) : le32(s + 36);
+    if (bytes != 512 || !per_cluster || !fats)
+        goto done;
+    bool fat32 = root_entries == 0;
+    char boot[12] = "";
+    memcpy(boot, s + (fat32 ? 71 : 43), 11);
+    uint32_t root, sectors; // the root folder's first sector, and how many to look through
+    if (fat32) {
+        root = start + reserved + fats * fat_size + (le32(s + 44) - 2) * per_cluster;
+        sectors = per_cluster; // its first cluster: the volume entry is normally the first
+    } else {
+        root = start + reserved + fats * fat_size;
+        sectors = (root_entries * 32 + 511) / 512;
+    }
+    if (sectors > 8)
+        sectors = 8;
+    for (uint32_t i = 0; i < sectors && !sd_label[0]; i++) {
+        if (sdmmc_read_sectors(card, s, root + i, 1) != ESP_OK)
+            break;
+        for (int e = 0; e < 512; e += 32) {
+            if (s[e] == 0)
+                break; // the end of the folder
+            if (s[e] != 0xE5 && (s[e + 11] & 0x0F) == 0x08) { // a volume entry, not a long name part
+                memcpy(sd_label, s + e, 11);
+                break;
+            }
+        }
+    }
+    if (!sd_label[0] && strncmp(boot, "NO NAME", 7))
+        strcpy(sd_label, boot);
+    for (int i = (int)strlen(sd_label) - 1; i >= 0 && sd_label[i] == ' '; i--)
+        sd_label[i] = 0;
+done:
+    free(s);
+}
+
 // The TF card: SD mode (SDMMC, 1 bit) first. A card that some earlier program put in SPI mode
 // stays there until its power goes off (a reset or flashing doesn't do that), and then only
 // answers in SPI mode: so if SD mode fails, SPI mode on the same pins (CS = D3, MOSI = CMD,
@@ -293,6 +351,8 @@ static bool sd_mount(void)
         return false;
     }
     sdmmc_card_print_info(stdout, card);
+    read_label(card);
+    printf("SD card label: %s\n", sd_label[0] ? sd_label : "(none)");
     return true;
 }
 
@@ -309,6 +369,7 @@ void app_main(void)
     vgm_started = on_started;
     sd_ok = sd_mount();
     display_init();
+    power_init();
     xTaskCreatePinnedToCore(player_task, "play", 8192, NULL, 10, &player, 1);
     ui_start();
 }

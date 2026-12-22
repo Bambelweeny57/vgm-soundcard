@@ -1,4 +1,4 @@
-; Stage 1 mailbox test, Spectrum side (hardware/breadboard.md). Firmware: src/spectrum/mailbox_test.c
+; Stage 1 mailbox test, Spectrum side (boards/spectrum/breadboard.md). Firmware: src/spectrum/mailbox_test.c
 ; (env "spectrum"), which prints what arrives on the serial monitor.
 ;
 ;   any key   sends the key's code to port 0x3F

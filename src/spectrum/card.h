@@ -1,4 +1,4 @@
-// The Spectrum card's ESP32-S3 pins (hardware/README.md, "ESP32 pins").
+// The Spectrum card's ESP32-S3 pins (boards/spectrum/README.md, "ESP32 pins").
 // These are not the breadboard player's pins (src/board.h): the DAC and SD card move on the card.
 #pragma once
 

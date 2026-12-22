@@ -8,7 +8,7 @@ The card reads [VGM](https://vgmrips.net/wiki/VGM_Specification) files from an S
 
 Later, a ZX Spectrum will be the controller: it will list the tunes and pick one, and the card will do the rest.
 
-The same player also runs on a Waveshare ESP32-S3 board with a 2.8" touch screen and speakers, with a file browser and player controls on the screen: see [touch28/README.md](touch28/README.md).
+The same player also runs on a Waveshare ESP32-S3 board with a 2.8" touch screen and speakers, with a file browser and player controls on the screen: see [boards/touch28/README.md](boards/touch28/README.md).
 
 ## What it plays
 
@@ -32,23 +32,15 @@ All of these were checked by ear on the real board.
 - **PCM5102A I2S DAC board** (the common purple one): line out to an amplifier or sound bar, not to a bare speaker.
 - **3.3 V microSD board** for SPI: a small one with no regulator or buffer, just the card socket and 10k pull-ups, powered from the ESP32's 3V3.
 
-### Wiring
+The wiring, the DAC's solder pads and the board's jumpers are in [boards/standalone/README.md](boards/standalone/README.md).
 
-| DAC | ESP32-S3 | | SD board | ESP32-S3 |
-|---|---|---|---|---|
-| SCK | GND, or bridge the jumper (see below) | | 3V3 | 3V3 |
-| BCK | GPIO 4 | | CS | GPIO 10 |
-| DIN | GPIO 6 | | MOSI | GPIO 11 |
-| LCK | GPIO 5 | | CLK | GPIO 12 |
-| GND | GND | | MISO | GPIO 13 |
-| VIN | 3V3 | | GND | GND |
+Each board has its own folder in [`boards/`](boards/), with its README and hardware files:
 
-Both tables follow the order of the pins on the boards. The SD board's square pad is 3V3.
+- [`boards/standalone/`](boards/standalone/README.md): the ESP32-S3 board with the DAC and SD boards, described here.
+- [`boards/spectrum/`](boards/spectrum/README.md): the ZX Spectrum card (PCB, GALs, the Z80 programs in `z80/`).
+- [`boards/touch28/`](boards/touch28/README.md): the Waveshare 2.8" touch screen player.
 
-- **DAC solder pads (on the back):** bridge H1, H2 and H4 from the middle to L, and H3 from the middle to H. That sets the normal filter, no de-emphasis, not muted, and I2S format. Out of the box they are all open, and the DAC stays silent.
-- **DAC SCK:** must go to GND, so that the PCM5102A makes its own clock. On the board used here, bridging the small solder jumper next to the SCK pin does that (checked with a meter), so the SCK pin needs no wire.
-- **Older 5 V SD boards** (with an AMS1117 regulator and a 74VHCT125 buffer) work too, with the same signals, but need 5 V. On this ESP32-S3 board, 5Vin is only an input until the IN-OUT jumper on the front is bridged.
-- **LED and BOOT button:** both are on the ESP32-S3 board itself.
+The firmware for all of them is in `src/` (each card's own part in `src/<card>/`).
 
 ## Using it
 
@@ -88,14 +80,14 @@ The engine (`src/engine.h`, `src/engine.cpp`) doesn't depend on the ESP32. `tool
 
 ## Building
 
-[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are three firmwares for the same board, and one for the touch screen board ([touch28/README.md](touch28/README.md)):
+[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are three firmwares for the same board, and one for the touch screen board ([boards/touch28/README.md](boards/touch28/README.md)):
 
-- `esp32s3` (the default): the standalone player described above.
-- `spectrum`: the card driven by a ZX Spectrum ([`hardware/`](hardware/README.md)). It answers the menu's commands ([`spectrum/PROTOCOL.md`](spectrum/PROTOCOL.md)), plays the tunes with the same player, and loads the menu into the Spectrum at power-on and reset. The menu is built in; a `spectrum.bin` in the SD card's top folder is loaded instead, if there is one. Not tried on hardware yet.
-- `spectrum_test`: the card's stage 1 mailbox test for the breadboard ([`hardware/breadboard.md`](hardware/breadboard.md)).
-- `touch28`: the touch screen player on the Waveshare ESP32-S3-Touch-LCD-2.8 ([`touch28/`](touch28/README.md)).
+- `esp32s3` (the default): the standalone player described above ([`boards/standalone/`](boards/standalone/README.md)).
+- `spectrum`: the card driven by a ZX Spectrum ([`boards/spectrum/`](boards/spectrum/README.md)). It answers the menu's commands ([`boards/spectrum/z80/PROTOCOL.md`](boards/spectrum/z80/PROTOCOL.md)), plays the tunes with the same player, and loads the menu into the Spectrum at power-on and reset. The menu is built in; a `spectrum.bin` in the SD card's top folder is loaded instead, if there is one. Not tried on hardware yet.
+- `spectrum_test`: the card's stage 1 mailbox test for the breadboard ([`boards/spectrum/breadboard.md`](boards/spectrum/breadboard.md)).
+- `touch28`: the touch screen player on the Waveshare ESP32-S3-Touch-LCD-2.8 ([`boards/touch28/`](boards/touch28/README.md)).
 
-The Spectrum card's sources, pins and build list are in `src/spectrum/`, and its Spectrum side (the menu, the test program) in [`spectrum/`](spectrum/).
+The Spectrum card's sources, pins and build list are in `src/spectrum/`, and its Spectrum side (the menu, the test program) in [`boards/spectrum/z80/`](boards/spectrum/z80/).
 
 ```
 pio run
@@ -106,7 +98,7 @@ pio run -e spectrum_test -t upload --upload-port COM12
 
 `platformio.ini` sets `VGM_CARD` for each card's env, and `src/CMakeLists.txt` then takes that card's sources from `src/<card>/card.cmake`. Cards for other computers can be added the same way, each in its own folder.
 
-The Spectrum card can also be tried without any hardware: `tools/pc/cardemu.py` runs it on the PC, with ZEsarUX as the Spectrum, the card's menu ([`spectrum/menu.asm`](spectrum/menu.asm), commands in [`spectrum/PROTOCOL.md`](spectrum/PROTOCOL.md)) and the tunes through the PC's speakers. See [tools/pc/README.md](tools/pc/README.md).
+The Spectrum card can also be tried without any hardware: `tools/pc/cardemu.py` runs it on the PC, with ZEsarUX as the Spectrum, the card's menu ([`boards/spectrum/z80/menu.asm`](boards/spectrum/z80/menu.asm), commands in [`boards/spectrum/z80/PROTOCOL.md`](boards/spectrum/z80/PROTOCOL.md)) and the tunes through the PC's speakers. See [tools/pc/README.md](tools/pc/README.md).
 
 Use your board's port in place of COM12: it's the USB-C socket for serial, which has a CH343 chip behind it.
 
@@ -116,8 +108,8 @@ Some of these boards have an XMC flash chip (ID 20 70 18) that the IDF 5.2.1 boo
 
 - [x] YM2151, SegaPCM, YM2612 + SN76489, YM2203, YM2610
 - [x] Chips chosen per tune, and split over both cores
-- [x] A touch screen player with a file browser ([`touch28/`](touch28/README.md))
-- [ ] A ZX Spectrum as the controller, through its expansion bus: two GALs, a 74HCT573 and a 74HCT595 as a mailbox, 74HC4050s down to 3.3 V (design and schematic in [`hardware/`](hardware/README.md))
+- [x] A touch screen player with a file browser ([`boards/touch28/`](boards/touch28/README.md))
+- [ ] A ZX Spectrum as the controller, through its expansion bus: two GALs, a 74HCT573 and a 74HCT595 as a mailbox, 74HC4050s down to 3.3 V (design and schematic in [`boards/spectrum/`](boards/spectrum/README.md))
 - [ ] A carrier PCB for the ESP32-S3, the DAC and the SD board
 
 ## Credits and licence

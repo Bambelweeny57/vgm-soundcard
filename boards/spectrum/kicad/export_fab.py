@@ -1,4 +1,4 @@
-"""Gerber and drill files for the board maker, zipped: hardware/kicad/fab/vgm-soundcard-gerbers.zip
+"""Gerber and drill files for the board maker, zipped: boards/spectrum/kicad/fab/vgm-soundcard-gerbers.zip
 
     "C:/Program Files/KiCad/10.0/bin/python.exe" export_fab.py
 

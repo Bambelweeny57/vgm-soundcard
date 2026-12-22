@@ -20,8 +20,8 @@ videos/
 # LVGL for the touch screen player, fetched by the ESP-IDF component manager (dependencies.lock pins it)
 managed_components/
 # KiCad routing scratch files (route_pcb.py) and backups
-hardware/kicad/*.dsn
-hardware/kicad/*.ses
-hardware/kicad/*-drc.txt
-hardware/kicad/*-backups/
-hardware/kicad/*.lck
+boards/spectrum/kicad/*.dsn
+boards/spectrum/kicad/*.ses
+boards/spectrum/kicad/*-drc.txt
+boards/spectrum/kicad/*-backups/
+boards/spectrum/kicad/*.lck

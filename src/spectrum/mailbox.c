@@ -1,4 +1,4 @@
-// The card's side of the mailbox: see mailbox.h, and hardware/README.md for the logic.
+// The card's side of the mailbox: see mailbox.h, and boards/spectrum/README.md for the logic.
 //
 // Spectrum to card: OUT (0x3F) latches the byte in U3 and U1 raises RXF. An interrupt on RXF
 // reads D0-D7, raises ACK (which clears RXF at once) and drops it again.

@@ -1,4 +1,4 @@
-// The card's side of the mailbox (hardware/README.md): bytes from the Spectrum, replies to it,
+// The card's side of the mailbox (boards/spectrum/README.md): bytes from the Spectrum, replies to it,
 // and the loader that feeds a program into the Spectrum's RAM at power-on and reset.
 #pragma once
 #include <stdbool.h>
@@ -25,7 +25,7 @@ void mailbox_poll(void);
 bool mailbox_send(const uint8_t *data, size_t len, int timeout_ms);
 
 // Loads `len` bytes into the Spectrum's RAM at `addr` and jumps to `entry`, by feeding the
-// Z80 instructions through U4 (the loader, hardware/README.md). LOAD must be on (it is at
+// Z80 instructions through U4 (the loader, boards/spectrum/README.md). LOAD must be on (it is at
 // power-on, and the reset interrupt turns it on); it is off afterwards, whatever the result.
 typedef enum {
     FEED_DONE,      // the program is running

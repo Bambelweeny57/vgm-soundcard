@@ -158,7 +158,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       on USB Serial/JTAG; reset it by RTS to see the boot log). Env `touch28` (VGM_CARD=touch28,
       src/touch28/: pins.h from Waveshare's demo and schematic in D:/Github/Tools/_dl/waveshare28,
       not in git; display.c, ui.c, main.c, led.c). LVGL 8.3.11 via the component manager, for this
-      build only (top CMakeLists.txt appends touch28/lvgl_dep to EXTRA_COMPONENT_DIRS: `set` would
+      build only (top CMakeLists.txt appends boards/touch28/lvgl_dep to EXTRA_COMPONENT_DIRS: `set` would
       drop PlatformIO's own entry, "Couldn't find the main target"; and adds sdkconfig.touch28.defaults).
       Portrait, USB at the bottom: MADCTL mirror X, BGR, inverted, 0xB0 0x00 0xE8 = little-endian
       pixels (no LV_COLOR_16_SWAP). GPIO 48 is the DAC's BCK here, so led.c keeps the shared
@@ -176,8 +176,8 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Remembered over power-off (2026-12-22, confirmed by the user): volume, filter and the browser's
       folder, in NVS (settings.c, namespace "player"), saved 3 s after the last change and only if
       different (a flash write stalls both cores for a moment).
-- [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and
-      tests in `hardware/gal/`, schematic in `hardware/kicad/`. Agreed with the user:
+- [ ] Spectrum interface (not built yet). Full design in `boards/spectrum/README.md`; GAL sources and
+      tests in `boards/spectrum/gal/`, schematic in `boards/spectrum/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that
       feeds the Z80 instructions (`LD (HL),n` / `INC HL`) through U4 with the ROM off and /WAIT,
       so the card copies a program from SD into the Spectrum's RAM and runs it (the user's idea:
@@ -202,7 +202,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Spectrum breakout were wired): the PCB goes straight to order, with the zx-tang-hd boards
       and the HCT parts in the new year; if it doesn't work it is the test bed for rev 2. The
       test order stays the same on the PCB: stage 1 (mailbox, BOOT jumper off, U2 and U4 out of
-      their sockets), then replies, then the loader (`hardware/breadboard.md` "Testing").
+      their sockets), then replies, then the loader (`boards/spectrum/breadboard.md` "Testing").
       Signature on the back (2026-12-21, user's wish, as on the ZXEightyZON): the Submeson Brain
       logo (footprint SBCLogo, copied from zxeightyzon/src/SBCLogo.pretty, silkscreen) with
       "VGM Sound Card rev 1.0 / Designed by Bambelweeny57 / for Submeson Brain Corporation",
@@ -211,7 +211,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Removing items through KiCad 10's Python binding breaks it for the rest of the run (types
       lost, crashes on board.Zones()): update items in place, and refill with kicad-cli
       (`pcb drc --refill-zones --save-board`).
-      PCB laid out and routed 2026-12-20 with the user (hardware/README.md "PCB"): gen_pcb.py
+      PCB laid out and routed 2026-12-20 with the user (boards/spectrum/README.md "PCB"): gen_pcb.py
       (placement table, user moved parts in KiCad and it was read back), route_pcb.py
       (Freerouting 2.6 needs Java 25: portable JRE in D:/Github/Tools/jre25, jar in
       D:/Github/Tools/freerouting), export_fab.py (Gerbers zip in kicad/fab). User's wishes:
@@ -221,11 +221,11 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       SN74HC595N (arrived 2026-12-20).
       ESP32 board (YD-ESP32-S3 type): rows 25.4 mm apart, 22 pins over 53.34 mm, board
       27.94 x 63.5 mm, antenna past the 3V3 end (user's dimension drawing images/d-1.jpg).
-      WinCUPL's csim fails here ("could not open: &.abs"): use `hardware/gal/tools/galsim.py`.
+      WinCUPL's csim fails here ("could not open: &.abs"): use `boards/spectrum/gal/tools/galsim.py`.
       Separate firmwares (user's wish 2026-12-20): `esp32s3` = the standalone player, left as it
       is (default_envs, so plain `pio run` / upload touch only it); `spectrum` = the Spectrum card;
       `spectrum_test` = its stage 1 mailbox test. User's rule: anything Spectrum-specific lives in
-      src/spectrum/ (and spectrum/ for the Z80 side), not in shared files. `VGM_CARD` (from
+      src/spectrum/ (and boards/spectrum/z80/ for the Z80 side), not in shared files. `VGM_CARD` (from
       `board_build.cmake_extra_args`) makes src/CMakeLists.txt include src/<card>/card.cmake,
       which lists the card's sources, its pin file (CARD_PINS, included by board.h) and files to
       build in; PlatformIO also needs `board_build.embed_files` for those. Later maybe cards for
@@ -238,14 +238,14 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       into U4, RCLK only while FULL is low, TXSET pulse; /RESET interrupt raises LOAD at once;
       loader feed with interrupts off in 256-byte stretches, 150 ms for the first byte = BOOT
       jumper off). Stage 1 test (mailbox_test.c: core 1 polls RXF and handshakes ACK, core 0 prints);
-      its Spectrum side is spectrum/mailbox_test.asm (sjasmplus, run in that folder, writes
+      its Spectrum side is boards/spectrum/z80/mailbox_test.asm (sjasmplus, run in that folder, writes
       mailbox_test.tap with a BASIC autorun loader; EMPTYTAP is needed because SAVETAP appends).
       Ran in ZEsarUX 48K (no card): it works, though the floating bus makes port 0x7F random there.
-      Test steps in hardware/breadboard.md "Testing".
+      Test steps in boards/spectrum/breadboard.md "Testing".
       Emulated card (2026-12-20, user's idea): tools/pc/cardemu.py = ZEsarUX (128K) as the
       Spectrum + the card's loader, menu and commands on the PC, tunes through the speakers via
       build/pc/vgmstream.exe (the engine as a PCM stream, zig-built). Commands in
-      spectrum/PROTOCOL.md (H C E D P S T N B), menu in spectrum/menu.asm (self-contained: own
+      boards/spectrum/z80/PROTOCOL.md (H C E D P S T N B), menu in boards/spectrum/z80/menu.asm (self-contained: own
       IM 2, keyboard, print with the ROM font; menu.bin for the loader at 0x8000, menu.tap).
       The real firmware must implement the same protocol. ZEsarUX findings: step-mode `run`
       halves its speed (25 fps), and a breakpoint while running freely opens the debugger, so
@@ -256,5 +256,9 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       clears bank 6 at boot; send-keys-event codes: ENTER 129, CAPS SHIFT 133, ASCII otherwise.
 
 ## Folders
+- `boards/` (2026-12-22, user's wish): one folder per board for everything but the firmware:
+  `standalone/` (DevKit wiring), `spectrum/` (was hardware/: README, breadboard.md, gal/, kicad/,
+  and z80/ = the old spectrum/ folder: menu.asm, mailbox_test.asm, PROTOCOL.md), `touch28/`
+  (README, lvgl_dep). The firmware stays in src/ and src/<card>/ (user: "src can stay as it is").
 - `images/`: the user's photos for Claude to look at. Git-ignored (phone photos can hold location data).
 - `vgm/`: VGM files. Git-ignored (copyrighted).

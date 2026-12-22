@@ -69,15 +69,15 @@ S sample players, timer interrupts, COVOX and the speaker don't survive a dump:
 
 Runs the Spectrum card on the PC: [ZEsarUX](https://github.com/chernandezba/zesarux) is the
 Spectrum (a 128K), and the tunes play through the PC's speakers with the firmware's own engine.
-The card's loader, its menu (`spectrum/menu.asm`) and its commands
-([`spectrum/PROTOCOL.md`](../../spectrum/PROTOCOL.md)) all work as on the real card, with a
+The card's loader, its menu (`boards/spectrum/z80/menu.asm`) and its commands
+([`boards/spectrum/z80/PROTOCOL.md`](../../boards/spectrum/z80/PROTOCOL.md)) all work as on the real card, with a
 folder of the PC as the SD card (the repo's `vgm/` unless `--sd` says otherwise).
 
 Needs `vgmstream.exe`, the engine as a stream, built like vgmrender:
 
     zig c++ -O2 -std=c++17 -Icomponents/ymfm -Isrc -o build/pc/vgmstream.exe tools/pc/vgmstream.cpp src/engine.cpp components/ymfm/ymfm_opm.cpp components/ymfm/opm_engine.cpp components/ymfm/opn_engine.cpp components/ymfm/ymfm_ssg.cpp components/ymfm/ymfm_adpcm.cpp
 
-and the menu, assembled with sjasmplus in `spectrum/` (`sjasmplus menu.asm`). Then:
+and the menu, assembled with sjasmplus in `boards/spectrum/z80/` (`sjasmplus menu.asm`). Then:
 
     python tools/pc/cardemu.py
 
@@ -88,7 +88,7 @@ menu again, as the real loader does. Other options:
 - `--no-loader`: as with the BOOT jumper off, the Spectrum starts on its own. `--tape x.tap` loads
   a tape then.
 - `--bytes`: print the bytes that arrive and answer nothing, like the stage 1 firmware. With
-  `--no-loader --tape spectrum/mailbox_test.tap` this is the stage 1 test without the hardware.
+  `--no-loader --tape boards/spectrum/z80/mailbox_test.tap` this is the stage 1 test without the hardware.
   Its 64K burst is slow here (each byte is a round trip to this program).
 - `--sd <folder>`, `--mute`, `--machine` (another 128K model), `--port` (ZRCP).
 

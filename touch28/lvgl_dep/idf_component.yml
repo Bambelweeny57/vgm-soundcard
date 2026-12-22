@@ -1,0 +1,3 @@
+# LVGL for the touch screen player only (src/touch28): the ESP-IDF component manager fetches it.
+dependencies:
+  lvgl/lvgl: "8.3.11"

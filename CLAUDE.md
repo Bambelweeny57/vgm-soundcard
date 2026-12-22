@@ -176,6 +176,11 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Remembered over power-off (2026-12-22, confirmed by the user): volume, filter and the browser's
       folder, in NVS (settings.c, namespace "player"), saved 3 s after the last change and only if
       different (a flash write stalls both cores for a moment).
+      Screenshots (2026-12-22): display.c keeps a PSRAM copy of the screen; an 's' on the console
+      sends it as base64 (boards/touch28/screenshot.py COM6 out.png, ~9 s). The console has no
+      driver and drops what the PC hasn't taken: one tick's pause per 240-char line (FREERTOS_HZ is
+      100); the script keeps only base64 lines (the player's messages come in between).
+      The browser bar shows only the folder's name (a long path wrapped out of the bar).
 - [ ] Spectrum interface (not built yet). Full design in `boards/spectrum/README.md`; GAL sources and
       tests in `boards/spectrum/gal/`, schematic in `boards/spectrum/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

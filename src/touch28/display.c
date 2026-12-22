@@ -2,6 +2,7 @@
 // ESP32-S3-Touch-LCD-2.8): ST7789T3 on SPI (240 x 320, portrait, USB socket at the bottom),
 // CST328 touch on I2C, backlight by PWM. LVGL is only ever called from the UI task (ui.c).
 #include <stdio.h>
+#include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
@@ -39,9 +40,46 @@ static bool flush_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data
     return false;
 }
 
+static uint16_t *shadow; // a copy of the whole screen (PSRAM), for screenshots
+
 static void flush(lv_disp_drv_t *drv, const lv_area_t *a, lv_color_t *pixels)
 {
+    if (shadow) {
+        int w = a->x2 - a->x1 + 1;
+        for (int y = a->y1; y <= a->y2; y++)
+            memcpy(shadow + y * LCD_W + a->x1, (uint16_t *)pixels + (y - a->y1) * w, w * 2);
+    }
     esp_lcd_panel_draw_bitmap(panel, a->x1, a->y1, a->x2 + 1, a->y2 + 1, pixels);
+}
+
+// The screen as last drawn, on the console: a "SCREENSHOT w h" line, the RGB565 pixels
+// (little-endian, row by row) in base64 lines, then "END". boards/touch28/screenshot.py makes a PNG of it.
+void display_screenshot(void)
+{
+    static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    if (!shadow)
+        return;
+    const uint8_t *p = (const uint8_t *)shadow;
+    size_t n = LCD_W * LCD_H * 2;
+    printf("\nSCREENSHOT %d %d\n", LCD_W, LCD_H);
+    char line[241];
+    int k = 0;
+    for (size_t i = 0; i < n; i += 3) {
+        uint32_t v = p[i] << 16 | (i + 1 < n ? p[i + 1] << 8 : 0) | (i + 2 < n ? p[i + 2] : 0);
+        line[k++] = b64[v >> 18 & 63];
+        line[k++] = b64[v >> 12 & 63];
+        line[k++] = i + 1 < n ? b64[v >> 6 & 63] : '=';
+        line[k++] = i + 2 < n ? b64[v & 63] : '=';
+        if (k == 240 || i + 3 >= n) {
+            line[k] = 0;
+            puts(line);
+            fflush(stdout);
+            k = 0;
+            vTaskDelay(1); // the console has no driver here: it drops what the PC hasn't taken yet
+        }
+    }
+    printf("END\n");
+    fflush(stdout);
 }
 
 static void lcd_init(void)
@@ -202,6 +240,7 @@ void display_init(void)
     lcd_init();
     touch_init();
     lv_init();
+    shadow = heap_caps_calloc(LCD_W * LCD_H, 2, MALLOC_CAP_SPIRAM);
     size_t bytes = LCD_W * BUF_LINES * sizeof(lv_color_t);
     lv_color_t *b1 = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     lv_color_t *b2 = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);

@@ -181,6 +181,18 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       driver and drops what the PC hasn't taken: one tick's pause per 240-char line (FREERTOS_HZ is
       100); the script keeps only base64 lines (the player's messages come in between).
       The browser bar shows only the folder's name (a long path wrapped out of the bar).
+      Power (2026-12-22, src/touch28/power.c, from Waveshare's schematic + demo): battery on GPIO 8
+      (ADC1 ch 7, 200k/100k divider: x3, /0.9945), PWR key GPIO 6 (low = pressed), PWR_HOLD GPIO 7.
+      Hold PWR 2 s = off (stop, save settings, backlight off, hold low; on USB it can't go off: dark
+      until PWR is pressed, then restart). No USB or charge signal reaches the ESP32 (ETA6098 STAT
+      only drives the red LED): USB = a PC's SOF (usb_serial_jtag_is_connected) or the voltage rising
+      15 mV over 2 min; charging = USB and < 4.15 V. With no LiPo the pin reads 4.196-4.199 V on USB
+      (measured), like a full LiPo on the charger: so USB and >= 4.17 V shows only a USB plug. The
+      battery icon is drawn (outline, fill, bolt when charging, %). Not yet tried with a LiPo (due
+      2026-12-23): check the % curve, charging detection, switching off and on from the battery.
+      Browser colours (user's wish): folder icons yellow, tune notes light blue, USB plug green;
+      at the top level the bar shows the card's volume label (read from the card in main.c:
+      FF_USE_LABEL is 0 in IDF's FatFs) with a light purple SD card icon.
 - [ ] Spectrum interface (not built yet). Full design in `boards/spectrum/README.md`; GAL sources and
       tests in `boards/spectrum/gal/`, schematic in `boards/spectrum/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

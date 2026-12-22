@@ -22,6 +22,10 @@
 #define COL_BAR 0x1c2530
 #define COL_ACCENT 0x3fa9f5
 #define COL_DIM 0x8a96a3
+#define COL_FOLDER 0xf5c542 // folder icons
+#define COL_TUNE 0x7cc8f8 // tune icons
+#define COL_CARD 0xc4a7f5 // the TF card's icon
+#define NAME_X 32 // the browser bar's folder name, after its icon
 
 typedef struct {
     char *name;
@@ -33,7 +37,7 @@ static entry *entries; // the folder's subfolders, then its tunes, each sorted
 static int n_entries, page;
 
 static lv_obj_t *scr_browse, *scr_play;
-static lv_obj_t *path_label, *list, *now_btn;
+static lv_obj_t *path_label, *path_icon, *list, *now_btn;
 static lv_obj_t *title_l, *game_l, *system_l, *author_l, *chips_l, *place_l;
 static lv_obj_t *orb, *level_arc, *progress, *time_l, *length_l, *play_btn, *play_icon, *filter_l, *vol_slider;
 static int volume = 75;
@@ -152,14 +156,23 @@ static void add_row(const char *icon, const char *text, int id)
     lv_obj_t *label = lv_obj_get_child(b, -1);
     if (label && lv_obj_check_type(label, &lv_label_class))
         lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    // folders yellow and tunes light blue, so they tell apart at a glance
+    lv_obj_t *img = lv_obj_get_child(b, 0);
+    uint32_t colour = !strcmp(icon, LV_SYMBOL_DIRECTORY) ? COL_FOLDER : !strcmp(icon, LV_SYMBOL_AUDIO) ? COL_TUNE : 0;
+    if (colour && img && lv_obj_check_type(img, &lv_img_class))
+        lv_obj_set_style_text_color(img, lv_color_hex(colour), 0);
     lv_obj_add_event_cb(b, entry_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)id);
 }
 
 static void show_page(void)
 {
     // just the folder's own name: a whole path rarely fits on one line
-    const char *shown = strcmp(cwd, MOUNT) ? strrchr(cwd, '/') + 1 : "TF card";
-    lv_label_set_text_fmt(path_label, LV_SYMBOL_DIRECTORY " %s", shown);
+    bool top = !strcmp(cwd, MOUNT);
+    const char *shown = !top ? strrchr(cwd, '/') + 1 : sd_label[0] ? sd_label : "TF card";
+    // the card itself: an SD card in light purple; a folder: yellow, as in the list
+    lv_label_set_text(path_icon, top ? LV_SYMBOL_SD_CARD : LV_SYMBOL_DIRECTORY);
+    lv_obj_set_style_text_color(path_icon, lv_color_hex(top ? COL_CARD : COL_FOLDER), 0);
+    lv_label_set_text(path_label, shown);
     lv_obj_clean(list);
     if (!sd_ok) {
         add_row(LV_SYMBOL_WARNING, "No TF card (or not FAT32)", -9);
@@ -211,18 +224,126 @@ static lv_obj_t *small_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb)
 static void to_player(lv_event_t *e) { lv_scr_load_anim(scr_play, LV_SCR_LOAD_ANIM_MOVE_LEFT, 200, 0, false); }
 static void to_browser(lv_event_t *e) { lv_scr_load_anim(scr_browse, LV_SCR_LOAD_ANIM_MOVE_RIGHT, 200, 0, false); }
 
+// The battery in the top bars, drawn: an outline filled to the battery's level and its percentage,
+// a lightning bolt through it while it charges, or just a USB plug when there is no battery.
+typedef struct {
+    lv_obj_t *box, *body, *fill, *nub, *bolt, *pct, *usb;
+} battery_widget;
+static battery_widget batt[2]; // browser, player
+
+static void battery_make(battery_widget *w, lv_obj_t *bar, int x)
+{
+    w->box = lv_obj_create(bar);
+    lv_obj_remove_style_all(w->box);
+    lv_obj_set_size(w->box, 58, 16);
+    lv_obj_align(w->box, LV_ALIGN_LEFT_MID, x, 0);
+    lv_obj_clear_flag(w->box, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    w->body = lv_obj_create(w->box);
+    lv_obj_remove_style_all(w->body);
+    lv_obj_set_size(w->body, 24, 13);
+    lv_obj_align(w->body, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_set_style_border_width(w->body, 1, 0);
+    lv_obj_set_style_border_color(w->body, lv_color_hex(0xd0dae4), 0);
+    lv_obj_set_style_radius(w->body, 3, 0);
+    lv_obj_set_style_pad_all(w->body, 2, 0);
+    lv_obj_clear_flag(w->body, LV_OBJ_FLAG_SCROLLABLE);
+    w->fill = lv_obj_create(w->body);
+    lv_obj_remove_style_all(w->fill);
+    lv_obj_set_style_bg_opa(w->fill, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(w->fill, 1, 0);
+    lv_obj_set_size(w->fill, 0, 7);
+    lv_obj_align(w->fill, LV_ALIGN_LEFT_MID, 0, 0);
+    w->nub = lv_obj_create(w->box);
+    lv_obj_remove_style_all(w->nub);
+    lv_obj_set_size(w->nub, 2, 5);
+    lv_obj_set_style_bg_opa(w->nub, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(w->nub, lv_color_hex(0xd0dae4), 0);
+    lv_obj_align(w->nub, LV_ALIGN_LEFT_MID, 24, 0);
+    w->bolt = lv_label_create(w->box);
+    lv_obj_set_style_text_font(w->bolt, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(w->bolt, lv_color_hex(0xffffff), 0);
+    lv_label_set_text(w->bolt, LV_SYMBOL_CHARGE);
+    lv_obj_align(w->bolt, LV_ALIGN_LEFT_MID, 8, 0);
+    w->pct = lv_label_create(w->box);
+    lv_obj_set_style_text_font(w->pct, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(w->pct, lv_color_hex(COL_DIM), 0);
+    lv_obj_align(w->pct, LV_ALIGN_LEFT_MID, 29, 0);
+    w->usb = lv_label_create(w->box);
+    lv_obj_set_style_text_font(w->usb, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(w->usb, lv_color_hex(0x4cc24c), 0); // green, like the battery's fill while it charges
+    lv_label_set_text(w->usb, LV_SYMBOL_USB);
+    lv_obj_align(w->usb, LV_ALIGN_LEFT_MID, 0, 0);
+}
+
+// The browser's bar: the battery at the right edge (or left of Now while a tune plays), and the
+// folder's name up to it
+static void layout_browser_bar(void)
+{
+    lv_obj_t *box = batt[0].box;
+    if (!box)
+        return;
+    lv_obj_update_layout(now_btn);
+    int right = lv_obj_has_flag(now_btn, LV_OBJ_FLAG_HIDDEN) ? 240 - 6 : lv_obj_get_x(now_btn) - 6;
+    int x = right - lv_obj_get_width(box);
+    lv_obj_align(box, LV_ALIGN_LEFT_MID, x, 0);
+    lv_obj_set_width(path_label, x - NAME_X - 6);
+}
+
+static void show_battery(void)
+{
+    static int last = -1;
+    int pc = power.percent;
+    int state = power.battery ? (power.charging ? 1 : 0) : 2; // 0 battery, 1 charging, 2 USB only
+    int key = state << 8 | pc;
+    if (key == last)
+        return;
+    last = key;
+    uint32_t colour = state == 1 ? 0x4cc24c : pc <= 12 ? 0xff5050 : pc <= 30 ? 0xf0b030 : 0x8fd18f;
+    for (int i = 0; i < 2; i++) {
+        battery_widget *w = &batt[i];
+        lv_obj_t *battery_parts[] = { w->body, w->nub, w->pct };
+        for (int k = 0; k < 3; k++) {
+            if (state == 2)
+                lv_obj_add_flag(battery_parts[k], LV_OBJ_FLAG_HIDDEN);
+            else
+                lv_obj_clear_flag(battery_parts[k], LV_OBJ_FLAG_HIDDEN);
+        }
+        if (state == 2)
+            lv_obj_clear_flag(w->usb, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(w->usb, LV_OBJ_FLAG_HIDDEN);
+        if (state == 1)
+            lv_obj_clear_flag(w->bolt, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(w->bolt, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_width(w->fill, pc * 18 / 100);
+        lv_obj_set_style_bg_color(w->fill, lv_color_hex(colour), 0);
+        lv_label_set_text_fmt(w->pct, "%d%%", pc);
+        // as wide as what shows, so it can sit against the right edge
+        lv_obj_update_layout(w->pct);
+        lv_obj_set_width(w->box, state == 2 ? 18 : 29 + lv_obj_get_width(w->pct));
+    }
+    layout_browser_bar();
+}
+
 static void build_browser(void)
 {
     scr_browse = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(scr_browse, lv_color_hex(COL_BG), 0);
     lv_obj_t *b = bar(scr_browse);
+    path_icon = lv_label_create(b); // its own label, so it can be yellow as in the list
+    lv_label_set_text(path_icon, LV_SYMBOL_DIRECTORY);
+    lv_obj_set_style_text_font(path_icon, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(path_icon, lv_color_hex(COL_FOLDER), 0);
+    lv_obj_align(path_icon, LV_ALIGN_LEFT_MID, 8, 0);
     path_label = lv_label_create(b);
-    lv_obj_set_size(path_label, 160, lv_font_get_line_height(&lv_font_montserrat_16)); // one line
+    lv_obj_set_size(path_label, 112, lv_font_get_line_height(&lv_font_montserrat_16)); // one line
     lv_label_set_long_mode(path_label, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(path_label, &lv_font_montserrat_16, 0);
-    lv_obj_align(path_label, LV_ALIGN_LEFT_MID, 8, 0);
+    lv_obj_align(path_label, LV_ALIGN_LEFT_MID, NAME_X, 0);
     now_btn = small_btn(b, LV_SYMBOL_AUDIO " Now", to_player);
     lv_obj_align(now_btn, LV_ALIGN_RIGHT_MID, -4, 0);
+    battery_make(&batt[0], b, 120); // placed by layout_browser_bar
     list = lv_list_create(scr_browse);
     lv_obj_set_size(list, 240, 320 - 38);
     lv_obj_set_pos(list, 0, 38);
@@ -311,11 +432,12 @@ static void build_player(void)
     lv_obj_align(back, LV_ALIGN_LEFT_MID, 4, 0);
     place_l = lv_label_create(b);
     lv_obj_set_style_text_color(place_l, lv_color_hex(COL_DIM), 0);
-    lv_obj_align(place_l, LV_ALIGN_CENTER, 6, 0);
+    lv_obj_align(place_l, LV_ALIGN_LEFT_MID, 76, 0);
     lv_label_set_text(place_l, "");
     lv_obj_t *filter = small_btn(b, "16k", filter_pressed);
     filter_l = lv_obj_get_child(filter, 0);
     lv_obj_align(filter, LV_ALIGN_RIGHT_MID, -4, 0);
+    battery_make(&batt[1], b, 132);
 
     title_l = text_line(scr_play, 42, &lv_font_montserrat_20, 0xffffff, true);
     game_l = text_line(scr_play, 66, &lv_font_montserrat_16, 0xd0dae4, true);
@@ -388,6 +510,18 @@ static void build_player(void)
     lv_obj_add_event_cb(vol_slider, volume_changed, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
+// Write what differs from the stored settings
+void ui_save_now(void)
+{
+    changed_at = 0;
+    settings now = { .volume = volume, .filter = vgm_filter };
+    strcpy(now.folder, cwd);
+    if (now.volume != saved.volume || now.filter != saved.filter || strcmp(now.folder, saved.folder)) {
+        settings_save(&now);
+        saved = now;
+    }
+}
+
 static void mmss(char *to, size_t len, uint32_t s) { snprintf(to, len, "%lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60)); }
 
 // Every 40 ms: the now playing screen follows the player.
@@ -396,21 +530,15 @@ static void refresh(lv_timer_t *t)
     static uint32_t seen = ~0u;
     static int last_level;
     static int last_filter = -1;
+    show_battery();
     if (vgm_filter != last_filter) {
         if (last_filter >= 0)
             remember();
         last_filter = vgm_filter;
     }
     // save 3 s after the last change, and only what differs
-    if (changed_at && ms_now() - changed_at > 3000) {
-        changed_at = 0;
-        settings now = { .volume = volume, .filter = vgm_filter };
-        strcpy(now.folder, cwd);
-        if (now.volume != saved.volume || now.filter != saved.filter || strcmp(now.folder, saved.folder)) {
-            settings_save(&now);
-            saved = now;
-        }
-    }
+    if (changed_at && ms_now() - changed_at > 3000)
+        ui_save_now();
     if (now_serial != seen) {
         seen = now_serial;
         player_lock();
@@ -426,8 +554,10 @@ static void refresh(lv_timer_t *t)
         if (at >= 0)
             snprintf(place, sizeof place, "%d / %d", at + 1, count);
         lv_label_set_text(place_l, place);
-        if (player_busy)
+        if (player_busy && lv_obj_has_flag(now_btn, LV_OBJ_FLAG_HIDDEN)) {
             lv_obj_clear_flag(now_btn, LV_OBJ_FLAG_HIDDEN);
+            layout_browser_bar();
+        }
     }
     // time, length (SAP: this song's, and which song)
     char a[16], b[32];

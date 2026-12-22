@@ -7,6 +7,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_heap_caps.h"
@@ -156,8 +157,9 @@ static void add_row(const char *icon, const char *text, int id)
 
 static void show_page(void)
 {
-    const char *shown = strcmp(cwd, MOUNT) ? cwd + strlen(MOUNT) : "/";
-    lv_label_set_text(path_label, shown);
+    // just the folder's own name: a whole path rarely fits on one line
+    const char *shown = strcmp(cwd, MOUNT) ? strrchr(cwd, '/') + 1 : "TF card";
+    lv_label_set_text_fmt(path_label, LV_SYMBOL_DIRECTORY " %s", shown);
     lv_obj_clean(list);
     if (!sd_ok) {
         add_row(LV_SYMBOL_WARNING, "No TF card (or not FAT32)", -9);
@@ -215,7 +217,7 @@ static void build_browser(void)
     lv_obj_set_style_bg_color(scr_browse, lv_color_hex(COL_BG), 0);
     lv_obj_t *b = bar(scr_browse);
     path_label = lv_label_create(b);
-    lv_obj_set_width(path_label, 160);
+    lv_obj_set_size(path_label, 160, lv_font_get_line_height(&lv_font_montserrat_16)); // one line
     lv_label_set_long_mode(path_label, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(path_label, &lv_font_montserrat_16, 0);
     lv_obj_align(path_label, LV_ALIGN_LEFT_MID, 8, 0);
@@ -481,6 +483,10 @@ static void ui_task(void *arg)
     display_backlight(80);
     for (;;) {
         lv_timer_handler();
+        // an 's' on the console: a screenshot (boards/touch28/screenshot.py)
+        char c;
+        if (read(STDIN_FILENO, &c, 1) == 1 && c == 's')
+            display_screenshot();
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }

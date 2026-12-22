@@ -8,6 +8,7 @@
 // display.c: the screen, touch panel and LVGL (call LVGL from the UI task only)
 void display_init(void);
 void display_backlight(int percent);
+void display_screenshot(void); // the screen on the console (an 's' sent to the console asks for one)
 
 // main.c: the player task (core 1). The UI hands it a playlist (a folder's tunes) and an index;
 // it plays on through the list, then stops.

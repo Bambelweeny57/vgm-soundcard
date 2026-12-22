@@ -8,6 +8,12 @@ needs no PC or Spectrum to drive it.
 
 Status: built and working. Everything below was checked on the real board.
 
+| The file browser | The player screen |
+|---|---|
+| ![The file browser in the Space Harrier folder](screenshots/browser.png) | ![The player screen playing Space Harrier's theme](screenshots/player.png) |
+
+These are screenshots taken from the board itself (see "Screenshots" below), at the screen's real size.
+
 ## The board
 
 - **ESP32-S3R8:** two cores at 240 MHz, 8 MB PSRAM (holds the unpacked tune), 16 MB flash.
@@ -99,6 +105,20 @@ The serial console is on the same USB port.
   boot log, reset the board by RTS from the terminal.
 - **What it prints:** each tune's chips, its tags and the load on each core, as the standalone player does.
 
+### Screenshots
+
+The firmware keeps a copy of the screen. Send it an `s` on the console and it sends the copy back,
+as base64 text, while it keeps playing. [`screenshot.py`](screenshot.py) does that and saves a PNG:
+
+```
+python boards/touch28/screenshot.py COM6 player.png
+python boards/touch28/screenshot.py COM6 player-big.png --scale 2
+```
+
+The console has no driver, so it drops what the PC hasn't taken in time. The board therefore sends
+the picture slowly, and a screenshot takes about 9 seconds. It runs with PlatformIO's Python, which
+has pyserial. Close any serial monitor on the port first.
+
 The screen uses [LVGL](https://lvgl.io) 8.3.11. The ESP-IDF component manager downloads it into
 `managed_components/` (not in git), and `dependencies.lock` pins the version. Only the `touch28`
 build includes it:
@@ -112,33 +132,49 @@ The other firmwares are left as they were.
 
 ```mermaid
 flowchart LR
-    SD[(TF card)] --> UI
+    TP[CST328 touch] -->|I2C, every 20 ms| UI
     subgraph core0 [Core 0]
-        UI[Screen and touch: LVGL, browser, player screen]
-        P1[Engine part 2: other FM channels and the other chips]
+        UI[UI task: LVGL, browser and player screen]
     end
     subgraph core1 [Core 1]
-        PT[Player task: loads the tune]
-        P0[Engine part 1: first half of the FM channels]
+        PT[Player task: playlist, tags, loading]
     end
-    UI -->|playlist, buttons, volume, filter| PT
-    PT --> P0
-    PT --> P1
-    P0 --> M[Mix, filter, level, volume] --> DAC[PCM5101 and amplifier]
-    P1 --> M
-    M -->|tags, time, level, disco colour| UI
+    UI -->|SPI 80 MHz, DMA in 40-line bands| LCD[ST7789T3 screen]
+    UI <-->|volume, filter, folder| NVS[(NVS flash)]
+    TF[(TF card, SD mode)] -->|folder lists| UI
+    UI -->|playlist, buttons| PT
+    TF -->|tune, unpacked into PSRAM| PT
+    PT --> ENG[Shared player and engine, on both cores]
+    ENG -->|I2S| DAC[PCM5101] --> AMP[Amplifier and volume knob] --> SPK[Speakers]
+    ENG -->|tags, time, level, disco colour| UI
 ```
 
-- **Shared player:** the board uses the same player and engine as the standalone card
-  (`src/vgmplay.cpp`, `src/engine.cpp`, `src/sap.cpp`). The player has hooks that let the screen control it:
+- **The UI task** ([`ui.c`](../../src/touch28/ui.c), core 0, priority 3):
+  - runs LVGL, the browser and the player screen;
+  - updates the player screen 25 times a second from what the player publishes: the time, the level and the disco colour;
+  - saves the settings 3 s after a change.
+
+  Its priority is below the engine's helper task on core 0, so the music always comes first.
+- **The player task** ([`main.c`](../../src/touch28/main.c), core 1):
+  - takes the playlist and the button presses from the UI;
+  - reads and unpacks each tune into PSRAM, and parses its GD3 tags or SAP header for the screen;
+  - starts the shared player;
+  - moves on to the next tune when one ends.
+- **The shared player** (`src/vgmplay.cpp`, `src/engine.cpp`, `src/sap.cpp`) is the same as on the
+  standalone card. A VGM tune's FM channels are split over both cores; SAP tunes run on core 1.
+  Generic hooks let the screen drive it:
   - pause, skip, volume and the filter;
   - the song number, the length and the level.
 
-  Their defaults leave the other firmwares unchanged.
-- **UI task:** the screen and touch run on core 0, at a lower priority than the engine's helper task there, so
-  the music always comes first. The screen is redrawn 25 times a second.
-- **Disco light:** the standalone player shows it on the board's RGB LED. Here that LED's pin is the DAC's
-  BCK, so the LED colour is drawn as the orb on the screen.
+  The hooks' defaults leave the other firmwares unchanged.
+- **The screen** ([`display.c`](../../src/touch28/display.c)):
+  - LVGL draws into two 40-line bands in internal RAM and sends one by DMA while it draws the other.
+  - A copy of the whole screen in PSRAM is kept for screenshots.
+  - The backlight is PWM, and stays dark until the first picture is drawn.
+- **The disco light:** the standalone player shows it on its RGB LED. Here that LED's pin is the
+  DAC's BCK, so [`led.c`](../../src/touch28/led.c) keeps the colour and the screen draws it as the orb.
+- **Volume:** two controls in a row. The slider scales the samples before the DAC, and the knob
+  sets the amplifier's gain.
 - **Loads with the screen running** (core 1 / core 0, no clipping):
 
   | Tune | Load |
@@ -170,5 +206,8 @@ flowchart LR
   - `settings.c`: the remembered settings.
   - `led.c`: the disco light colour.
   - `pins.h`, `card.cmake`: the pins and the build list.
-- `boards/touch28/lvgl_dep/` (in this folder): pulls in LVGL for this build only.
+- In this folder:
+  - `lvgl_dep/`: pulls in LVGL for this build only.
+  - `screenshot.py`: takes a screenshot from the board.
+  - `screenshots/`: the pictures above.
 - [`sdkconfig.touch28.defaults`](../../sdkconfig.touch28.defaults): its ESP-IDF settings.

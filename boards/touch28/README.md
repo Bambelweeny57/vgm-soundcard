@@ -10,7 +10,7 @@ Status: built and working. Everything below was checked on the real board.
 
 | The file browser | The player screen |
 |---|---|
-| ![The file browser at the top of the card, named VGM](screenshots/browser.png) | ![The player screen playing Space Harrier's theme](screenshots/player.png) |
+| ![The file browser at the top of the card, named VGM](screenshots/browser.png) | ![The player screen playing Space Harrier's theme](screenshots/player-screen.png) |
 
 These are screenshots taken from the board itself (see "Screenshots" below), at the screen's real size.
 

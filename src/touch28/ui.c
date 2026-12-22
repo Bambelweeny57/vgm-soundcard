@@ -36,6 +36,12 @@ static lv_obj_t *path_label, *list, *now_btn;
 static lv_obj_t *title_l, *game_l, *system_l, *author_l, *chips_l, *place_l;
 static lv_obj_t *orb, *level_arc, *progress, *time_l, *length_l, *play_btn, *play_icon, *filter_l, *vol_slider;
 static int volume = 75;
+static settings saved; // as last written to NVS
+static uint32_t changed_at; // ms of the last change not yet saved (0: none)
+
+static uint32_t ms_now(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) | 1; }
+
+static void remember(void) { changed_at = ms_now(); }
 
 static bool tune_file(const char *name)
 {
@@ -95,6 +101,7 @@ static void open_folder(const char *name) // NULL: up one level
     }
     read_folder();
     show_page();
+    remember();
 }
 
 // A tune tapped: its folder's tunes become the playlist, from this one on.
@@ -257,13 +264,20 @@ static void next_pressed(lv_event_t *e)
 
 static void stop_pressed(lv_event_t *e) { player_stop(); }
 
-static void filter_pressed(lv_event_t *e) { vgm_filter_req = (vgm_filter + 1) % 3; }
+static void filter_pressed(lv_event_t *e)
+{
+    int next = (vgm_filter + 1) % 3;
+    vgm_filter_req = next;
+    if (!player_busy)
+        vgm_filter = next; // nothing playing to take it up yet: show it now
+}
 
 static void set_volume(int v)
 {
     volume = v;
     float f = v / 100.0f;
     vgm_volume = f * f; // about even steps to the ear
+    remember();
 }
 
 static void volume_changed(lv_event_t *e) { set_volume(lv_slider_get_value(lv_event_get_target(e))); }
@@ -379,6 +393,22 @@ static void refresh(lv_timer_t *t)
 {
     static uint32_t seen = ~0u;
     static int last_level;
+    static int last_filter = -1;
+    if (vgm_filter != last_filter) {
+        if (last_filter >= 0)
+            remember();
+        last_filter = vgm_filter;
+    }
+    // save 3 s after the last change, and only what differs
+    if (changed_at && ms_now() - changed_at > 3000) {
+        changed_at = 0;
+        settings now = { .volume = volume, .filter = vgm_filter };
+        strcpy(now.folder, cwd);
+        if (now.volume != saved.volume || now.filter != saved.filter || strcmp(now.folder, saved.folder)) {
+            settings_save(&now);
+            saved = now;
+        }
+    }
     if (now_serial != seen) {
         seen = now_serial;
         player_lock();
@@ -426,12 +456,24 @@ static void refresh(lv_timer_t *t)
 
 static void ui_task(void *arg)
 {
+    saved.volume = volume;
+    saved.filter = vgm_filter;
+    strcpy(saved.folder, cwd);
+    settings_load(&saved);
+    volume = saved.volume;
+    vgm_filter = saved.filter; // shown at once; the player takes it up with its first tune
+    vgm_filter_req = saved.filter;
     build_browser();
     build_player();
     lv_obj_add_flag(now_btn, LV_OBJ_FLAG_HIDDEN);
     set_volume(volume);
-    if (sd_ok)
+    if (sd_ok) {
+        // back in the last folder, if it is still there
+        struct stat st;
+        if (!strncmp(saved.folder, MOUNT "/", strlen(MOUNT) + 1) && !stat(saved.folder, &st) && S_ISDIR(st.st_mode))
+            strcpy(cwd, saved.folder);
         read_folder();
+    }
     show_page();
     lv_scr_load(scr_browse);
     lv_timer_create(refresh, 40, NULL);

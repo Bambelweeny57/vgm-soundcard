@@ -40,5 +40,14 @@ extern volatile uint32_t disco_rgb; // 0xRRGGBB, each 0 to about 63
 
 extern bool sd_ok; // the TF card mounted
 
+// settings.c: what is remembered over a power-off (NVS)
+typedef struct {
+    int volume; // the slider, 0-100
+    int filter; // 0 off, 1 16 kHz, 2 10 kHz
+    char folder[256]; // the browser's folder
+} settings;
+void settings_load(settings *s); // leaves what isn't stored yet as it is
+void settings_save(const settings *s);
+
 // ui.c: the file browser and the player screen; runs the UI task (core 0) and returns
 void ui_start(void);

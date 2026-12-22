@@ -8,6 +8,8 @@ The card reads [VGM](https://vgmrips.net/wiki/VGM_Specification) files from an S
 
 Later, a ZX Spectrum will be the controller: it will list the tunes and pick one, and the card will do the rest.
 
+The same player also runs on a Waveshare ESP32-S3 board with a 2.8" touch screen and speakers, with a file browser and player controls on the screen: see [touch28/README.md](touch28/README.md).
+
 ## What it plays
 
 The card chooses the chips for each tune from the file's header.
@@ -86,11 +88,12 @@ The engine (`src/engine.h`, `src/engine.cpp`) doesn't depend on the ESP32. `tool
 
 ## Building
 
-[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are three firmwares for the same board:
+[PlatformIO](https://platformio.org) with ESP-IDF 5.2.1. There are three firmwares for the same board, and one for the touch screen board ([touch28/README.md](touch28/README.md)):
 
 - `esp32s3` (the default): the standalone player described above.
 - `spectrum`: the card driven by a ZX Spectrum ([`hardware/`](hardware/README.md)). It answers the menu's commands ([`spectrum/PROTOCOL.md`](spectrum/PROTOCOL.md)), plays the tunes with the same player, and loads the menu into the Spectrum at power-on and reset. The menu is built in; a `spectrum.bin` in the SD card's top folder is loaded instead, if there is one. Not tried on hardware yet.
 - `spectrum_test`: the card's stage 1 mailbox test for the breadboard ([`hardware/breadboard.md`](hardware/breadboard.md)).
+- `touch28`: the touch screen player on the Waveshare ESP32-S3-Touch-LCD-2.8 ([`touch28/`](touch28/README.md)).
 
 The Spectrum card's sources, pins and build list are in `src/spectrum/`, and its Spectrum side (the menu, the test program) in [`spectrum/`](spectrum/).
 
@@ -113,6 +116,7 @@ Some of these boards have an XMC flash chip (ID 20 70 18) that the IDF 5.2.1 boo
 
 - [x] YM2151, SegaPCM, YM2612 + SN76489, YM2203, YM2610
 - [x] Chips chosen per tune, and split over both cores
+- [x] A touch screen player with a file browser ([`touch28/`](touch28/README.md))
 - [ ] A ZX Spectrum as the controller, through its expansion bus: two GALs, a 74HCT573 and a 74HCT595 as a mailbox, 74HC4050s down to 3.3 V (design and schematic in [`hardware/`](hardware/README.md))
 - [ ] A carrier PCB for the ESP32-S3, the DAC and the SD board
 

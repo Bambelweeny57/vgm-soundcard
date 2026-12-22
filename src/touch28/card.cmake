@@ -3,7 +3,8 @@
 #   pio run -e touch28
 # LVGL comes from touch28/lvgl_dep (added by the top CMakeLists.txt for this build only).
 set(card_srcs "touch28/main.c" "touch28/display.c" "touch28/ui.c" "touch28/led.c"
+    "touch28/settings.c"
     "vgmfile.c" "vgmplay.cpp" "engine.cpp" "sap.cpp")
 set(card_embed "")
 set(card_pins "touch28/pins.h")
-set(card_requires lvgl esp_lcd)
+set(card_requires lvgl esp_lcd nvs_flash)

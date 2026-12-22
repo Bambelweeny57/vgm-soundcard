@@ -173,6 +173,9 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       card left in SPI mode by an earlier program only answers that until power-off). Confirmed
       2026-12-22 by the user: layout and taps "spot on", animations smooth; loads with the UI:
       Metal Slug core 1 30% / core 0 72%, Final Take Off 54 / 65%, Green Hill 44 / 52%, SAP as before.
+      Remembered over power-off (2026-12-22, confirmed by the user): volume, filter and the browser's
+      folder, in NVS (settings.c, namespace "player"), saved 3 s after the last change and only if
+      different (a flash write stalls both cores for a moment).
 - [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and
       tests in `hardware/gal/`, schematic in `hardware/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

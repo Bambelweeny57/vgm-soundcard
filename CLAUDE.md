@@ -152,6 +152,27 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       hue drift; a filter tap shows the filter's colour for 1 s.
       vgmplay.cpp's output (filter, level, button, I2S) is now `output`, shared by vgm_play and
       sap_play. PC: tools/pc/saprender.cpp. The user's six "Yoomp (n).sap" were one file (6 songs).
+- [x] Touch screen player (user's idea 2026-12-22): a Waveshare ESP32-S3-Touch-LCD-2.8 (ESP32-S3R8,
+      16 MB flash, 8 MB octal PSRAM; ST7789T3 240x320 SPI, CST328 touch I2C 0x1A, PCM5101 + amplifier
+      with a volume knob, 2 speakers, TF card on SDMMC 1-bit) on COM6 (the ESP32's own USB: console
+      on USB Serial/JTAG; reset it by RTS to see the boot log). Env `touch28` (VGM_CARD=touch28,
+      src/touch28/: pins.h from Waveshare's demo and schematic in D:/Github/Tools/_dl/waveshare28,
+      not in git; display.c, ui.c, main.c, led.c). LVGL 8.3.11 via the component manager, for this
+      build only (top CMakeLists.txt appends touch28/lvgl_dep to EXTRA_COMPONENT_DIRS: `set` would
+      drop PlatformIO's own entry, "Couldn't find the main target"; and adds sdkconfig.touch28.defaults).
+      Portrait, USB at the bottom: MADCTL mirror X, BGR, inverted, 0xB0 0x00 0xE8 = little-endian
+      pixels (no LV_COLOR_16_SWAP). GPIO 48 is the DAC's BCK here, so led.c keeps the shared
+      player's LED colour (disco light, filter colour) for the screen. Browser (folders, .vgm .vgz
+      .sap, 80 a page; a tapped tune's folder becomes the playlist) and player screen (GD3 / SAP tags,
+      chips, disco orb with a level ring, progress, stop / prev / play-pause / next (SAP: next song),
+      volume slider = vgm_volume squared, filter button). New shared hooks in vgmplay.cpp (board.h):
+      vgm_pause, vgm_skip, vgm_volume, vgm_filter_req / vgm_filter, vgm_song / vgm_songs /
+      vgm_length, vgm_level; defaults leave the other firmwares unchanged. The CST328 reports no
+      touch for a moment while still pressed: a touch ends only after 3 empty reads (60 ms), else
+      one tap was two (play/pause bounced). SD: if SD mode fails, SPI mode on the same pins (a
+      card left in SPI mode by an earlier program only answers that until power-off). Confirmed
+      2026-12-22 by the user: layout and taps "spot on", animations smooth; loads with the UI:
+      Metal Slug core 1 30% / core 0 72%, Final Take Off 54 / 65%, Green Hill 44 / 52%, SAP as before.
 - [ ] Spectrum interface (not built yet). Full design in `hardware/README.md`; GAL sources and
       tests in `hardware/gal/`, schematic in `hardware/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

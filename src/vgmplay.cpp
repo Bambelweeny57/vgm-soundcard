@@ -201,7 +201,7 @@ static struct output {
     int64_t report;
     uint64_t frames;
     uint32_t clipped;
-    int32_t peak;
+    int32_t peak, buf_peak;
     float gain;
 
     void begin(uint32_t r)
@@ -214,7 +214,7 @@ static struct output {
         report = esp_timer_get_time();
         frames = 0;
         clipped = 0;
-        peak = 0;
+        peak = buf_peak = 0;
         gain = MAX_GAIN;
         vgm_played = 0;
     }
@@ -227,9 +227,11 @@ static struct output {
             float ay = fabsf(y);
             if (ay * gain > TARGET)
                 gain = TARGET / ay;
-            int32_t v = lrintf(y * gain), mag = v < 0 ? -v : v;
+            int32_t v = lrintf(y * gain * vgm_volume), mag = v < 0 ? -v : v;
             if (mag > peak)
                 peak = mag;
+            if (mag > buf_peak)
+                buf_peak = mag;
             if (mag > 32767)
                 clipped++;
             buf[2 * i + ch] = clamp16(v);
@@ -237,27 +239,49 @@ static struct output {
         if (led_disco)
             light.put(mono * 0.5f);
     }
-    // Returns false when playing should stop: vgm_stop, or the button held for a second.
+    void pick_filter(int sel)
+    {
+        filter_sel = sel;
+        lp.set(filters[filter_sel].hz, rate);
+        led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
+        light.hold_until = esp_timer_get_time() + 1000000;
+        printf("Filter %s\n", filters[filter_sel].name);
+    }
+    // Returns false when playing should stop: vgm_stop, vgm_skip, or the button held for a second.
     bool send()
     {
         frames += FRAMES;
         vgm_played = frames / rate;
+        vgm_level = buf_peak;
+        buf_peak = 0;
         if (vgm_stop)
             return false;
         size_t written;
         i2s_channel_write(tx, buf, sizeof buf, &written, portMAX_DELAY);
+        if (vgm_pause) { // silence until resumed (or stopped / skipped)
+            static const int16_t quiet[2 * FRAMES] = {};
+            vgm_level = 0;
+            while (vgm_pause && !vgm_stop && !vgm_skip)
+                i2s_channel_write(tx, quiet, sizeof quiet, &written, portMAX_DELAY);
+        }
+        if (vgm_skip) {
+            vgm_skip = false;
+            return false;
+        }
         int button = boot_button();
         if (button == 2) {
             printf("Skipping to the next tune\n");
             return false;
         }
-        if (button == 1) {
-            filter_sel = (filter_sel + 1) % (sizeof filters / sizeof filters[0]);
-            lp.set(filters[filter_sel].hz, rate);
-            led_set(filters[filter_sel].r, filters[filter_sel].g, filters[filter_sel].b);
-            light.hold_until = esp_timer_get_time() + 1000000;
-            printf("Filter %s\n", filters[filter_sel].name);
+        if (button == 1)
+            pick_filter((filter_sel + 1) % (sizeof filters / sizeof filters[0]));
+        int want = vgm_filter_req;
+        if (want >= 0 && want < (int)(sizeof filters / sizeof filters[0])) {
+            vgm_filter_req = -1;
+            if (want != filter_sel)
+                pick_filter(want);
         }
+        vgm_filter = filter_sel;
         if (led_disco)
             light.show();
         return true;
@@ -293,6 +317,12 @@ struct timed_part : vgm::part {
 };
 
 volatile bool vgm_stop;
+volatile bool vgm_pause, vgm_skip;
+volatile float vgm_volume = 1.0f;
+volatile int vgm_filter_req = -1, vgm_filter = 1;
+volatile int vgm_song, vgm_songs;
+volatile uint32_t vgm_length;
+volatile int32_t vgm_level;
 volatile uint32_t vgm_played;
 void (*vgm_started)(bool ok, const char *chips);
 
@@ -411,6 +441,11 @@ extern "C" bool sap_play(const uint8_t *file, size_t size)
         uint64_t end = (uint64_t)(secs * sp->rate), fade_end = end + (fade ? (uint64_t)(SAP_FADE * sp->rate) : 0);
         printf("Song %d of %d, %u:%02u%s, output %lu Hz\n", song + 1, in.songs, (unsigned)secs / 60,
                (unsigned)secs % 60, fade ? " then a fade" : "", (unsigned long)sp->rate);
+        vgm_song = song + 1;
+        vgm_songs = in.songs;
+        vgm_length = (uint32_t)(secs + (fade ? SAP_FADE : 0));
+        if (vgm_started)
+            vgm_started(true, in.stereo ? "2 POKEYs (stereo)" : "POKEY");
         out.begin(sp->rate);
         int64_t busy = 0;
         uint64_t done = 0;

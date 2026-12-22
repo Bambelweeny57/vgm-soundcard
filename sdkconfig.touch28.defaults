@@ -1,0 +1,20 @@
+# The touch screen player (Waveshare ESP32-S3-Touch-LCD-2.8), on top of sdkconfig.defaults.
+# Its USB-C socket goes straight to the ESP32-S3 (USB Serial/JTAG): the console is there.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# The app (~700 KB with LVGL) fits PlatformIO's default 1 MB app partition (PlatformIO picks the
+# partition table itself: board_build.partitions in platformio.ini if it ever grows past that).
+# LVGL (settings from Kconfig, no lv_conf.h)
+CONFIG_LV_CONF_SKIP=y
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_COLOR_16_SWAP=n
+CONFIG_LV_MEM_CUSTOM=y
+CONFIG_LV_DISP_DEF_REFR_PERIOD=20
+CONFIG_LV_INDEV_DEF_READ_PERIOD=20
+CONFIG_LV_FONT_MONTSERRAT_12=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_THEME_DEFAULT_DARK=y
+CONFIG_LV_USE_PERF_MONITOR=n
+CONFIG_LV_USE_DEMO_WIDGETS=n

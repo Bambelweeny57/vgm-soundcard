@@ -192,7 +192,12 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       on USB read 4131 mV (bolt shown), 79% off USB; unplugging USB keeps it running; PWR off and
       on work (a short tap doesn't switch on: hold ~2 s while it boots and latches). At a laptop's
       boot (USB power, no SOF yet) it showed the battery and flickered: now >= 4.17 V counts as USB
-      on its own (only the charger holds the pin that high), until < 4.14 V for 10 s.
+      on its own (only the charger holds the pin that high). Charging fix 2026-12-23 (the bolt went at
+      95% with the red LED still on: CV phase): USB latched (also set by a fast rise, 60 mV / 4 s of a 1/2-smoothed reading (a charger lifted ~120 mV at 82%): a plain charger) until a fast drop (60 mV / 4 s) or the PC's SOF stops; on plugging in or out the % is held (light smoothing 5 s, then until < 10 mV change per 10 s, 10 s to 2 min) as the lift correction hit the wrong voltage (82% read 65%) and after unplugging the cell sags then recovers (dipped ~10%); % one way only (down on battery, up charging; free after boot, plug events, bolt change: it wobbled 83-85 by noise; correction checked 2026-12-23: 83-85% charging, settled 84% unplugged); LiPo =
+      it once read < 4.10 V (kept in NVS "player"/"lipo"); charging = USB + LiPo until the voltage
+      falls 25 mV over 2 min on USB (charger done, the board runs from the cell).
+      % while charging: from mv minus the charger's lift (140 mV up to 4.15 V, tapering to 0 at
+      4.2 V; measured 4131 mV charging = ~3.99 V at rest, 4159 = ~4.03 V).
       Browser colours (user's wish): folder icons yellow, tune notes light blue, USB plug green;
       at the top level the bar shows the card's volume label (read from the card in main.c:
       FF_USE_LABEL is 0 in IDF's FatFs) with a light purple SD card icon.
@@ -208,7 +213,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       PWR hole (next to the TF slot, x 25.15..27.95, y 7.5, z 6.66) 3.6 mm with a 6 mm x 1 mm recess
       inside for touch28-pwr-button.stl (top hat: brim 5.4 x 0.8, stem 3.2 x 2.8; switch at the wall).
       Power off from the screen (user's wish 2026-12-23): ⏻ at the browser bar's right (Now became
-      just ♪ for room) or a tap on the battery in either bar opens a power panel (lv_layer_top,
+      just ♪ for room; only there, user: not too easy to switch off) opens a power panel (lv_layer_top,
       opaque); Switch off calls power_off_request(), done by the power task as for a held PWR.
 - [ ] Spectrum interface (not built yet). Full design in `boards/spectrum/README.md`; GAL sources and
       tests in `boards/spectrum/gal/`, schematic in `boards/spectrum/kicad/`. Agreed with the user:

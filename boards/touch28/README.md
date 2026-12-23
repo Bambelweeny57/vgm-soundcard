@@ -63,7 +63,7 @@ them a few seconds after the last change.
 
 - **Switching on** from the LiPo: hold PWR for about 2 seconds. A quick tap lets go before the
   board has started up and latched its own power, and it goes straight off again.
-- **Switching off:** tap ⏻ at the right of the browser's top bar, or the battery icon in either top bar.
+- **Switching off:** tap ⏻ at the right of the browser's top bar (only there, so it isn't tapped by accident).
   That opens the power panel: the battery's level and voltage, **Switch off** and **Cancel**.
   Holding PWR for 2 seconds does the same without asking. The music stops, the settings are saved and the
   board switches off. On USB power it can't switch itself off: it goes dark and silent until PWR
@@ -78,11 +78,25 @@ them a few seconds after the last change.
   10%. Nothing on the board tells the ESP32 directly that USB is plugged in or that the battery is
   charging, so it works these out:
   - **USB:** a PC on the USB port, a battery voltage that keeps rising (a plain USB charger), or
-    the battery at 4.17 V or more, as only the charger holds it that high. It counts as USB
-    until the voltage stays below 4.14 V for 10 seconds, so the icon doesn't flicker.
-  - **Charging:** on USB, and the battery below 4.15 V.
-  - **No LiPo:** the charger then holds the battery pin at 4.2 V, just like a full LiPo, so the two
-    look the same and both show the USB plug.
+    the battery at 4.17 V or more, as only the charger holds it that high. A plain USB charger
+    also shows at once by the jump it gives the voltage (60 mV in 4 seconds). Once seen, it counts as
+    USB until the voltage drops fast (60 mV in 4 seconds), as it does when the plug comes out, or
+    the PC stops talking to it.
+  - **Charging:** on USB with a LiPo fitted. Near the end of a charge the charger holds the cell
+    at 4.2 V while the current tapers (the red LED stays on), so the voltage can't tell when it
+    is done. When it is, the board runs from the cell and its voltage starts to fall while still
+    on USB: then the bolt goes. While charging, the charger lifts the voltage (about 140 mV at
+    full current, less near the end), so the percentage takes that off to show the resting charge.
+    The lift comes and goes the moment the plug does, so on plugging in or out the percentage is
+    held until the voltage is steady again (10 seconds to 2 minutes): after unplugging, the cell
+    first sags under the board's load and then creeps back up.
+  - **One way:** the percentage only goes down on the battery and only up while charging, so it
+    doesn't tick back and forth by a point (1% is only 8-10 mV). It may jump either way only after
+    start-up, plugging in or out, or the bolt coming or going.
+  - **No LiPo:** the charger then holds the battery pin at 4.2 V, just like a full LiPo, and
+    the screen shows the USB plug. A LiPo shows itself by reading below 4.10 V at some point,
+    which the bare pin never does; that is remembered, so after a restart on USB with a nearly
+    full LiPo it still shows the battery.
 
 ### The file browser
 
@@ -106,7 +120,7 @@ opaque gradients are used (no shadows or large see-through areas), so it stays q
 - **Top bar:**
   - **Files** goes back to the browser.
   - The tune's place in the playlist (for example 3 / 12).
-  - The battery or USB icon. Tap it for the power panel.
+  - The battery or USB icon.
   - The **filter** button steps the output low-pass filter: Off, 16k (the default) and 10k.
 - **Tags:** the title (it scrolls if it is too long), the game, the system and date, the
   composer, and the sound chips used. These come from the VGM file's GD3 tags or the SAP file's

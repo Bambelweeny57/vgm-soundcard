@@ -205,7 +205,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       gradients + 1 px white rims, grad() / rim() in ui.c); round buttons = pan head in a bevelled
       hole (ring lit from below, dome from above, shine; pressed: sinks 2 px, dome darkens via
       dome_press, as LVGL doesn't pass states to children). Next on the last tune wraps to the first.
-      Case (boards/touch28/case, JazzzzX's from Printables, public domain): modify_case.py
+      Case (boards/touch28/case, JazzzzX's from Printables, public domain; *.3mf git-ignored, user's wish 2026-12-23): modify_case.py
       (freecadcmd) makes touch28-case-top/lid.stl from the published STLs (frame: X across, Z
       along with USB at -Z, Y depth). User's changes 2026-12-23: USB opening +2 mm each side,
       +1 mm top and bottom; shell 10 mm deeper (split at y 14, past the openings); lid holes moved

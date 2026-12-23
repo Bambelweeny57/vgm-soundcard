@@ -119,6 +119,20 @@ opaque gradients are used (no shadows or large see-through areas), so it stays q
 - **Volume slider:** along the bottom. It works on top of the volume knob on the board. Its scale
   is squared, so equal steps on the slider sound about equally loud.
 
+## The case
+
+The board, its two speakers and a LiPo fit in a 3D-printed case:
+[Waveshare ESP32S3 2.8inch Display Case](https://www.printables.com/model/1253887-waveshare-esp32s3-28inch-display-case)
+by JazzzzX on Printables, released into the public domain. It has openings for the speaker grille,
+the TF card and the buttons. The files are in [`case/`](case/):
+
+- `waveshare-case-top.stl` and `waveshare-case-bottom.stl`: the two parts, as published.
+- `waveshare-case.3mf`: both parts laid out for printing (PETG, Anycubic Kobra S1, 0.4 mm nozzle).
+
+**Fixings:** the design comes with printed M2.5 screws. Brass stand-offs and machine screws are much
+better on an FDM printer: 4x M2.5 brass stand-offs (6 mm body + 6 mm thread) and 4x M2.5 x 6 mm
+machine screws. So the printed screw isn't included here.
+
 ## Building and flashing
 
 [PlatformIO](https://platformio.org) with ESP-IDF 5.2.1, the same as the other firmwares, as the
@@ -247,4 +261,5 @@ flowchart LR
   - `lvgl_dep/`: pulls in LVGL for this build only.
   - `screenshot.py`: takes a screenshot from the board.
   - `screenshots/`: the pictures above.
+  - `case/`: the 3D-printed case (see "The case").
 - [`sdkconfig.touch28.defaults`](../../sdkconfig.touch28.defaults): its ESP-IDF settings.

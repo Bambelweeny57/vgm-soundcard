@@ -1,5 +1,7 @@
 # Makes the modified case parts from JazzzzX's published STLs (same folder):
-#   touch28-case-top.stl  : the shell, with the USB-C opening 4 mm wider and 2 mm taller
+#   touch28-case-top.stl  : the shell: USB-C opening 4 mm wider and 2 mm taller, 10 mm deeper,
+#                           PWR hole wider with a recess inside for the button's brim
+#   touch28-pwr-button.stl: a top-hat button for the PWR switch
 #   touch28-case-lid.stl  : the back lid, screw holes moved to the board's mounting holes, wider
 # Run with FreeCAD 1.0:
 #   "C:/Program Files/FreeCAD 1.0/bin/freecadcmd.exe" modify_case.py
@@ -58,6 +60,19 @@ box = Part.makeBox(USB_X[1] - USB_X[0], USB_Y[1] - USB_Y[0], WALL_Z[1] - WALL_Z[
                    App.Vector(USB_X[0], USB_Y[0], WALL_Z[0]))
 top = top.cut(box)
 
+# The PWR button: the side wall at +X (x 25.15 inside to 27.95 outside) has three 2.3 mm holes
+# for BOOT, RESET and PWR (z 22.3, 14.48, 6.66, y 7.5); PWR is the one next to the TF card slot
+# (which ends at z 1.65). The board's tiny switch is about at the wall's inside face, so a printed
+# top-hat button goes through the hole from inside, its brim in a recess in the inside face.
+PWR_Y, PWR_Z = 7.5, 6.66
+WALL_IN, WALL_OUT = 25.15, 27.95
+PWR_HOLE_R = 1.8      # 3.6 mm (was 2.3)
+RECESS_R = 3.0        # 6 mm, for the brim
+RECESS_D = 1.0        # deep, from the inside face
+top = top.cut(Part.makeCylinder(PWR_HOLE_R, 6, App.Vector(WALL_IN - 1, PWR_Y, PWR_Z), App.Vector(1, 0, 0)))
+top = top.cut(Part.makeCylinder(RECESS_R, RECESS_D + 1, App.Vector(WALL_IN - 1, PWR_Y, PWR_Z),
+                                App.Vector(1, 0, 0)))
+
 # Deeper, for the LiPo and the speakers: cut at SPLIT_Y (past the button and USB openings,
 # before the lid's recess at 17.2; from 11.5 to 17 the wall is a plain ring), move the back
 # part out by EXTRA and fill the gap with the wall's own cross-section.
@@ -75,6 +90,16 @@ ring = ring.Faces[0]
 band = ring.extrude(App.Vector(0, EXTRA, 0))
 top = front.fuse([band, back]).removeSplitter()
 save(top, "touch28-case-top.stl")
+
+# The PWR button, standing on its brim for printing. Brim 0.2 mm thinner than the recess, so it
+# doesn't hold the switch down; the stem fills the wall left after the recess and stands 1 mm out.
+BRIM_R = RECESS_R - 0.3          # 5.4 mm in the 6 mm recess
+BRIM_T = RECESS_D - 0.2          # 0.8 mm
+STEM_R = PWR_HOLE_R - 0.2        # 3.2 mm in the 3.6 mm hole
+STEM_L = (WALL_OUT - WALL_IN - RECESS_D) + 1.0
+button = Part.makeCylinder(BRIM_R, BRIM_T).fuse(
+    Part.makeCylinder(STEM_R, STEM_L, App.Vector(0, 0, BRIM_T))).removeSplitter()
+save(button, "touch28-pwr-button.stl")
 
 lid = load_solid("waveshare-case-bottom.stl")
 for x, z in OLD_HOLES:

@@ -205,6 +205,8 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       along with USB at -Z, Y depth). User's changes 2026-12-23: USB opening +2 mm each side,
       +1 mm top and bottom; shell 10 mm deeper (split at y 14, past the openings); lid holes moved
       to the board's 41 x 60 mm (Waveshare 2D drawing; published lid had 38.8 x 58.3), 3.2 mm.
+      PWR hole (next to the TF slot, x 25.15..27.95, y 7.5, z 6.66) 3.6 mm with a 6 mm x 1 mm recess
+      inside for touch28-pwr-button.stl (top hat: brim 5.4 x 0.8, stem 3.2 x 2.8; switch at the wall).
       Power off from the screen (user's wish 2026-12-23): ⏻ at the browser bar's right (Now became
       just ♪ for room) or a tap on the battery in either bar opens a power panel (lv_layer_top,
       opaque); Switch off calls power_off_request(), done by the power task as for a held PWR.

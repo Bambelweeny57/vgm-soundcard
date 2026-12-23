@@ -142,6 +142,12 @@ the TF card and the buttons. The files are in [`case/`](case/):
   - The lid's screw holes are moved to the board's mounting holes and widened to 3.2 mm. The published
     holes are 38.8 x 58.3 mm apart, but the board's are 41.0 x 60.0 mm apart and 2.5 mm across
     (Waveshare's 2D drawing on [their wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-2.8)).
+  - The PWR button's hole (the one next to the TF card slot) is widened from 2.3 to 3.6 mm, with a
+    6 mm recess 1 mm deep in the wall's inside face. The board's tiny switch sits about at that face.
+- `touch28-pwr-button.stl`: a top-hat button for that hole, made by the same script. Print it
+  standing on its brim. Fit it from the inside before the board goes in: the 5.4 mm brim sits in the
+  recess and the 3.2 mm stem stands 1 mm out of the wall. The brim is 0.2 mm thinner than the recess,
+  so it doesn't hold the switch down.
 - `waveshare-case-top.stl` and `waveshare-case-bottom.stl`: the two parts as published.
 - `waveshare-case.3mf`: the published parts laid out for printing (PETG, Anycubic Kobra S1, 0.4 mm
   nozzle). That was the first print; the changed parts print with the same settings.

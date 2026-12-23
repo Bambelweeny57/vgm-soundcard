@@ -30,6 +30,10 @@
 //  - charging: USB and a LiPo. The charger holds the cell at 4.2 V while the current tapers (the
 //    red LED stays on), so the voltage alone can't say it's done; when it is, the board runs
 //    from the cell and its voltage falls while still on USB: that ends the bolt.
+//  - full: on USB with a LiPo at 4.17 V or more (the same latch as above, until below 4.14 V):
+//    100% and no bolt. A full cell resting on USB reads about 4.18 V (measured), the same as one
+//    still being topped up at the end of a charge, so the two can't be told apart; the bolt
+//    goes a little before the red LED does (the user's choice, 2026-12-23).
 #include <stdio.h>
 #include <stdlib.h>
 #include "freertos/FreeRTOS.h"
@@ -96,7 +100,8 @@ static int read_mv(void)
 // A LiPo's voltage at rest against its charge (a typical curve; good to about 10%)
 static int percent(int mv)
 {
-    static const int curve[][2] = { { 4200, 100 }, { 4100, 90 }, { 4000, 79 }, { 3900, 66 }, { 3800, 52 },
+    // the top at 4.15 V: a full LiPo rests at 4.15-4.18 V
+    static const int curve[][2] = { { 4150, 100 }, { 4100, 90 }, { 4000, 79 }, { 3900, 66 }, { 3800, 52 },
         { 3750, 42 }, { 3700, 32 }, { 3650, 22 }, { 3600, 14 }, { 3500, 6 }, { 3300, 0 } };
     if (mv >= curve[0][0])
         return 100;
@@ -240,7 +245,8 @@ static void power_task(void *arg)
             power.usb = usb || pc;
             power.battery = mv >= NO_BATTERY_BELOW && (lipo || !high);
             bool was_charging = power.charging;
-            power.charging = power.battery && power.usb && !falling;
+            bool full = power.usb && lipo && high; // see the top
+            power.charging = power.battery && power.usb && !falling && !full;
             if (power.charging != was_charging)
                 free_move = true; // the correction comes or goes: the percentage may jump
             int rest = mv;
@@ -254,7 +260,7 @@ static void power_task(void *arg)
             // by a point (1% is only 8-10 mV): up while charging, down otherwise; either way
             // once after start-up, plugging in or out, or the bolt coming or going.
             if (!hold && abs(fast - mv) < MOVING_MV) {
-                int now_pc = percent(rest);
+                int now_pc = full ? 100 : percent(rest);
                 if (free_move || (power.charging ? now_pc > power.percent : now_pc < power.percent))
                     power.percent = now_pc;
                 free_move = false;

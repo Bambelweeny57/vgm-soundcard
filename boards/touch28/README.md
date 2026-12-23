@@ -90,6 +90,10 @@ them a few seconds after the last change.
     The lift comes and goes the moment the plug does, so on plugging in or out the percentage is
     held until the voltage is steady again (10 seconds to 2 minutes): after unplugging, the cell
     first sags under the board's load and then creeps back up.
+  - **Full:** on USB at 4.17 V or more counts as full: 100% and no bolt. A full cell resting on
+    USB reads about 4.18 V, just like one still being topped up at the end of a charge, so the
+    bolt goes a little before the red LED does. A full cell off USB rests at 4.15-4.18 V, which
+    is 100% too.
   - **One way:** the percentage only goes down on the battery and only up while charging, so it
     doesn't tick back and forth by a point (1% is only 8-10 mV). It may jump either way only after
     start-up, plugging in or out, or the bolt coming or going.
@@ -168,10 +172,12 @@ Printed in PETG on an Anycubic Kobra S1 with a 0.4 mm nozzle. Slicer projects (`
 the repo: load the STLs into your own slicer.
 
 **Fixings:** the design comes with printed M2.5 screws. Brass stand-offs and machine screws are much
-better on an FDM printer: 4x M2.5 brass stand-offs (6 mm body + 6 mm thread) and 4x M2.5 x 6 mm
-machine screws. So the printed screw isn't included here. Those 6 mm stand-offs fit the published
-shell. The deeper shell needs 10 mm more: screw a 10 mm M2.5 stand-off (male-female) onto each one,
-or use 16 mm stand-offs.
+better on an FDM printer: 4x M2.5 brass stand-offs, **18 mm body + 6 mm thread**, and 4x M2.5 x 6 mm
+machine screws. So the printed screw isn't included here. 6 mm stand-offs were too short even in the
+published shell.
+
+**Fitting it:** push the PWR button in from the inside first, then the board. The LiPo sits behind
+the board; pad it (a bit of foam) so it doesn't rattle.
 
 ## Building and flashing
 

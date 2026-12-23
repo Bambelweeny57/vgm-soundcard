@@ -193,7 +193,7 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       on work (a short tap doesn't switch on: hold ~2 s while it boots and latches). At a laptop's
       boot (USB power, no SOF yet) it showed the battery and flickered: now >= 4.17 V counts as USB
       on its own (only the charger holds the pin that high). Charging fix 2026-12-23 (the bolt went at
-      95% with the red LED still on: CV phase): USB latched (also set by a fast rise, 60 mV / 4 s of a 1/2-smoothed reading (a charger lifted ~120 mV at 82%): a plain charger) until a fast drop (60 mV / 4 s) or the PC's SOF stops; on plugging in or out the % is held (light smoothing 5 s, then until < 10 mV change per 10 s, 10 s to 2 min) as the lift correction hit the wrong voltage (82% read 65%) and after unplugging the cell sags then recovers (dipped ~10%); % one way only (down on battery, up charging; free after boot, plug events, bolt change: it wobbled 83-85 by noise; correction checked 2026-12-23: 83-85% charging, settled 84% unplugged); LiPo =
+      95% with the red LED still on: CV phase): USB latched (also set by a fast rise, 60 mV / 4 s of a 1/2-smoothed reading (a charger lifted ~120 mV at 82%): a plain charger) until a fast drop (60 mV / 4 s) or the PC's SOF stops; on plugging in or out the % is held (light smoothing 5 s, then until < 10 mV change per 10 s, 10 s to 2 min) as the lift correction hit the wrong voltage (82% read 65%) and after unplugging the cell sags then recovers (dipped ~10%); % one way only (down on battery, up charging; free after boot, plug events, bolt change: it wobbled 83-85 by noise; correction checked 2026-12-23: 83-85% charging, settled 84% unplugged); full = USB + LiPo + >= 4.17 V latch: 100%, no bolt (a full cell idle on USB read 4179 mV, the same as the end of a charge with the red LED on: user chose this over the STAT wire for now); % table tops out at 4.15 V (a full cell rests at 4.15-4.18); LiPo =
       it once read < 4.10 V (kept in NVS "player"/"lipo"); charging = USB + LiPo until the voltage
       falls 25 mV over 2 min on USB (charger done, the board runs from the cell).
       % while charging: from mv minus the charger's lift (140 mV up to 4.15 V, tapering to 0 at
@@ -212,6 +212,8 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       to the board's 41 x 60 mm (Waveshare 2D drawing; published lid had 38.8 x 58.3), 3.2 mm.
       PWR hole (next to the TF slot, x 25.15..27.95, y 7.5, z 6.66) 3.6 mm with a 6 mm x 1 mm recess
       inside for touch28-pwr-button.stl (top hat: brim 5.4 x 0.8, stem 3.2 x 2.8; switch at the wall).
+      Printed and fitted 2026-12-23: "perfect", the button has no slack and stands out just enough;
+      stand-offs M2.5 18 mm + 6 mm thread (6 + 6 was short); the LiPo rattles a little (pad it).
       Power off from the screen (user's wish 2026-12-23): ⏻ at the browser bar's right (Now became
       just ♪ for room; only there, user: not too easy to switch off) opens a power panel (lv_layer_top,
       opaque); Switch off calls power_off_request(), done by the power task as for a held PWR.

@@ -52,8 +52,8 @@ are taken from Waveshare's demo code and schematic, and are listed in
 
 1. Copy `.vgm`, `.vgz` or `.sap` files to a FAT32 TF card. Folders are fine: the browser
    shows them all, so you can sort tunes by system or game.
-2. Turn the volume knob down, then power the board from USB, or press PWR when it runs from
-   a LiPo.
+2. Turn the volume knob down, then power the board from USB, or hold PWR for about 2 seconds
+   when it runs from a LiPo (the board has to start up before it can keep itself on).
 3. Pick a tune and use the player screen, described below.
 
 The board remembers the volume, the filter and the folder you were in, even after a power-off. It saves
@@ -61,7 +61,11 @@ them a few seconds after the last change.
 
 ### Power and the battery
 
-- **Switching off:** hold PWR for 2 seconds. The music stops, the settings are saved and the
+- **Switching on** from the LiPo: hold PWR for about 2 seconds. A quick tap lets go before the
+  board has started up and latched its own power, and it goes straight off again.
+- **Switching off:** tap ⏻ at the right of the browser's top bar, or the battery icon in either top bar.
+  That opens the power panel: the battery's level and voltage, **Switch off** and **Cancel**.
+  Holding PWR for 2 seconds does the same without asking. The music stops, the settings are saved and the
   board switches off. On USB power it can't switch itself off: it goes dark and silent until PWR
   is pressed again, then starts up afresh.
 - **The battery icon** at the right of both top bars:
@@ -73,7 +77,9 @@ them a few seconds after the last change.
   The percentage comes from the battery's voltage on a typical LiPo curve, so it is good to about
   10%. Nothing on the board tells the ESP32 directly that USB is plugged in or that the battery is
   charging, so it works these out:
-  - **USB:** a PC on the USB port, or a battery voltage that keeps rising (a plain USB charger).
+  - **USB:** a PC on the USB port, a battery voltage that keeps rising (a plain USB charger), or
+    the battery at 4.17 V or more, as only the charger holds it that high. It counts as USB
+    until the voltage stays below 4.14 V for 10 seconds, so the icon doesn't flicker.
   - **Charging:** on USB, and the battery below 4.15 V.
   - **No LiPo:** the charger then holds the battery pin at 4.2 V, just like a full LiPo, so the two
     look the same and both show the USB plug.
@@ -88,7 +94,8 @@ them a few seconds after the last change.
 - A long folder is shown 80 entries at a time, with **More** and **Previous** rows.
 - Tap a tune to play it. The tunes in its folder become the playlist: when one ends, the next
   one plays. After the last one, the player stops.
-- **Now** (top right) goes back to the player screen while a tune is playing.
+- **⏻** (top right) opens the power panel (see "Power and the battery").
+- The **♪** button (next to ⏻) goes back to the player screen while a tune is playing.
 
 The look follows TouchDuino's "glass" style: gradient bars and buttons with thin bright rims, and
 round control buttons like pan-head screws in bevelled holes, which sink when pressed. Only
@@ -99,7 +106,7 @@ opaque gradients are used (no shadows or large see-through areas), so it stays q
 - **Top bar:**
   - **Files** goes back to the browser.
   - The tune's place in the playlist (for example 3 / 12).
-  - The battery or USB icon.
+  - The battery or USB icon. Tap it for the power panel.
   - The **filter** button steps the output low-pass filter: Off, 16k (the default) and 10k.
 - **Tags:** the title (it scrolls if it is too long), the game, the system and date, the
   composer, and the sound chips used. These come from the VGM file's GD3 tags or the SAP file's
@@ -126,12 +133,24 @@ The board, its two speakers and a LiPo fit in a 3D-printed case:
 by JazzzzX on Printables, released into the public domain. It has openings for the speaker grille,
 the TF card and the buttons. The files are in [`case/`](case/):
 
-- `waveshare-case-top.stl` and `waveshare-case-bottom.stl`: the two parts, as published.
-- `waveshare-case.3mf`: both parts laid out for printing (PETG, Anycubic Kobra S1, 0.4 mm nozzle).
+- `touch28-case-top.stl` and `touch28-case-lid.stl`: the parts to print, changed from the
+  published ones by [`modify_case.py`](case/modify_case.py) (FreeCAD 1.0, `freecadcmd modify_case.py`):
+  - The USB-C opening is 4 mm wider and 2 mm taller: 14.5 x 6.5 mm instead of 10.5 x 4.5 mm,
+    so a plug's moulding fits.
+  - The shell is 10 mm deeper (30 mm instead of 20 mm), to make room for the LiPo and the speakers.
+    The extra depth goes in behind the button and USB openings, so they stay where they were.
+  - The lid's screw holes are moved to the board's mounting holes and widened to 3.2 mm. The published
+    holes are 38.8 x 58.3 mm apart, but the board's are 41.0 x 60.0 mm apart and 2.5 mm across
+    (Waveshare's 2D drawing on [their wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-2.8)).
+- `waveshare-case-top.stl` and `waveshare-case-bottom.stl`: the two parts as published.
+- `waveshare-case.3mf`: the published parts laid out for printing (PETG, Anycubic Kobra S1, 0.4 mm
+  nozzle). That was the first print; the changed parts print with the same settings.
 
 **Fixings:** the design comes with printed M2.5 screws. Brass stand-offs and machine screws are much
 better on an FDM printer: 4x M2.5 brass stand-offs (6 mm body + 6 mm thread) and 4x M2.5 x 6 mm
-machine screws. So the printed screw isn't included here.
+machine screws. So the printed screw isn't included here. Those 6 mm stand-offs fit the published
+shell. The deeper shell needs 10 mm more: screw a 10 mm M2.5 stand-off (male-female) onto each one,
+or use 16 mm stand-offs.
 
 ## Building and flashing
 

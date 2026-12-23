@@ -188,8 +188,11 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       only drives the red LED): USB = a PC's SOF (usb_serial_jtag_is_connected) or the voltage rising
       15 mV over 2 min; charging = USB and < 4.15 V. With no LiPo the pin reads 4.196-4.199 V on USB
       (measured), like a full LiPo on the charger: so USB and >= 4.17 V shows only a USB plug. The
-      battery icon is drawn (outline, fill, bolt when charging, %). Not yet tried with a LiPo (due
-      2026-12-23): check the % curve, charging detection, switching off and on from the battery.
+      battery icon is drawn (outline, fill, bolt when charging, %). LiPo fitted 2026-12-23: charging
+      on USB read 4131 mV (bolt shown), 79% off USB; unplugging USB keeps it running; PWR off and
+      on work (a short tap doesn't switch on: hold ~2 s while it boots and latches). At a laptop's
+      boot (USB power, no SOF yet) it showed the battery and flickered: now >= 4.17 V counts as USB
+      on its own (only the charger holds the pin that high), until < 4.14 V for 10 s.
       Browser colours (user's wish): folder icons yellow, tune notes light blue, USB plug green;
       at the top level the bar shows the card's volume label (read from the card in main.c:
       FF_USE_LABEL is 0 in IDF's FatFs) with a light purple SD card icon.
@@ -197,6 +200,14 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       gradients + 1 px white rims, grad() / rim() in ui.c); round buttons = pan head in a bevelled
       hole (ring lit from below, dome from above, shine; pressed: sinks 2 px, dome darkens via
       dome_press, as LVGL doesn't pass states to children). Next on the last tune wraps to the first.
+      Case (boards/touch28/case, JazzzzX's from Printables, public domain): modify_case.py
+      (freecadcmd) makes touch28-case-top/lid.stl from the published STLs (frame: X across, Z
+      along with USB at -Z, Y depth). User's changes 2026-12-23: USB opening +2 mm each side,
+      +1 mm top and bottom; shell 10 mm deeper (split at y 14, past the openings); lid holes moved
+      to the board's 41 x 60 mm (Waveshare 2D drawing; published lid had 38.8 x 58.3), 3.2 mm.
+      Power off from the screen (user's wish 2026-12-23): ⏻ at the browser bar's right (Now became
+      just ♪ for room) or a tap on the battery in either bar opens a power panel (lv_layer_top,
+      opaque); Switch off calls power_off_request(), done by the power task as for a held PWR.
 - [ ] Spectrum interface (not built yet). Full design in `boards/spectrum/README.md`; GAL sources and
       tests in `boards/spectrum/gal/`, schematic in `boards/spectrum/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

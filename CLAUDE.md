@@ -193,6 +193,10 @@ Videos of the board playing are in `videos/` (git-ignored: copyrighted music, ph
       Browser colours (user's wish): folder icons yellow, tune notes light blue, USB plug green;
       at the top level the bar shows the card's volume label (read from the card in main.c:
       FF_USE_LABEL is 0 in IDF's FatFs) with a light purple SD card icon.
+      3D look (2026-12-23, user: "looks great"): TouchDuino's glass style (opaque vertical
+      gradients + 1 px white rims, grad() / rim() in ui.c); round buttons = pan head in a bevelled
+      hole (ring lit from below, dome from above, shine; pressed: sinks 2 px, dome darkens via
+      dome_press, as LVGL doesn't pass states to children). Next on the last tune wraps to the first.
 - [ ] Spectrum interface (not built yet). Full design in `boards/spectrum/README.md`; GAL sources and
       tests in `boards/spectrum/gal/`, schematic in `boards/spectrum/kicad/`. Agreed with the user:
       mailbox (bytes latched both ways, the ESP32 can't answer within a bus cycle); a loader that

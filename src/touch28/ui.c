@@ -18,8 +18,6 @@
 #define PAGE 80 // folder entries shown at once (LVGL keeps a few objects per row in internal RAM)
 #define MAX_ENTRIES 2000
 
-#define COL_BG 0x101418
-#define COL_BAR 0x1c2530
 #define COL_ACCENT 0x3fa9f5
 #define COL_DIM 0x8a96a3
 #define COL_FOLDER 0xf5c542 // folder icons
@@ -93,6 +91,8 @@ static void read_folder(void)
 }
 
 static void show_page(void);
+static void grad(lv_obj_t *o, uint32_t top, uint32_t bottom, lv_style_selector_t sel);
+static void rim(lv_obj_t *o, lv_opa_t opa, lv_style_selector_t sel);
 
 static void open_folder(const char *name) // NULL: up one level
 {
@@ -150,7 +150,10 @@ static void entry_clicked(lv_event_t *e)
 static void add_row(const char *icon, const char *text, int id)
 {
     lv_obj_t *b = lv_list_add_btn(list, icon, text);
-    lv_obj_set_style_bg_color(b, lv_color_hex(COL_BG), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    grad(b, 0x2c3d5e, 0x1c2a44, LV_STATE_PRESSED);
+    rim(b, LV_OPA_10, 0);
+    lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_text_color(b, lv_color_hex(0xe8eef4), 0);
     lv_obj_set_style_pad_ver(b, 10, 0);
     lv_obj_t *label = lv_obj_get_child(b, -1);
@@ -195,13 +198,33 @@ static void show_page(void)
     lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
 }
 
+// The "3D" look, as on TouchDuino: opaque vertical gradients and thin light rims (no shadows and
+// no large see-through areas: both are slow to draw on this chip).
+static void grad(lv_obj_t *o, uint32_t top, uint32_t bottom, lv_style_selector_t sel)
+{
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, sel);
+    lv_obj_set_style_bg_color(o, lv_color_hex(top), sel);
+    lv_obj_set_style_bg_grad_color(o, lv_color_hex(bottom), sel);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, sel);
+}
+
+static void rim(lv_obj_t *o, lv_opa_t opa, lv_style_selector_t sel)
+{
+    lv_obj_set_style_border_width(o, 1, sel);
+    lv_obj_set_style_border_color(o, lv_color_hex(0xffffff), sel);
+    lv_obj_set_style_border_opa(o, opa, sel);
+}
+
+static void screen_bg(lv_obj_t *scr) { grad(scr, 0x080d18, 0x1a2740, 0); }
+
 static lv_obj_t *bar(lv_obj_t *scr)
 {
     lv_obj_t *b = lv_obj_create(scr);
     lv_obj_set_size(b, 240, 38);
     lv_obj_set_pos(b, 0, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(COL_BAR), 0);
-    lv_obj_set_style_border_width(b, 0, 0);
+    grad(b, 0x2a3d5e, 0x111a2e, 0); // glass
+    rim(b, LV_OPA_30, 0);
+    lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_radius(b, 0, 0);
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
@@ -212,7 +235,11 @@ static lv_obj_t *small_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb)
 {
     lv_obj_t *b = lv_btn_create(parent);
     lv_obj_set_height(b, 30);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x2c3a4a), 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    grad(b, 0x4a6080, 0x1c2840, 0);
+    grad(b, 0x1c2840, 0x30425e, LV_STATE_PRESSED);
+    rim(b, LV_OPA_40, 0);
     lv_obj_set_style_pad_hor(b, 8, 0);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, text);
@@ -329,7 +356,7 @@ static void show_battery(void)
 static void build_browser(void)
 {
     scr_browse = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(scr_browse, lv_color_hex(COL_BG), 0);
+    screen_bg(scr_browse);
     lv_obj_t *b = bar(scr_browse);
     path_icon = lv_label_create(b); // its own label, so it can be yellow as in the list
     lv_label_set_text(path_icon, LV_SYMBOL_DIRECTORY);
@@ -347,7 +374,7 @@ static void build_browser(void)
     list = lv_list_create(scr_browse);
     lv_obj_set_size(list, 240, 320 - 38);
     lv_obj_set_pos(list, 0, 38);
-    lv_obj_set_style_bg_color(list, lv_color_hex(COL_BG), 0);
+    lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0); // the screen's gradient shows through
     lv_obj_set_style_border_width(list, 0, 0);
     lv_obj_set_style_radius(list, 0, 0);
     lv_obj_set_style_pad_all(list, 0, 0);
@@ -405,13 +432,53 @@ static void set_volume(int v)
 
 static void volume_changed(lv_event_t *e) { set_volume(lv_slider_get_value(lv_event_get_target(e))); }
 
+// The dome follows its button's pressed state (LVGL doesn't pass states to children)
+static void dome_press(lv_event_t *e)
+{
+    lv_obj_t *dome = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED)
+        lv_obj_add_state(dome, LV_STATE_PRESSED);
+    else
+        lv_obj_clear_state(dome, LV_STATE_PRESSED);
+}
+
+// A round button like a pan-head screw in a bevelled hole: the ring is lit from below (sunk),
+// the domed head from above, with a shine near its top. Pressed, it sinks and darkens.
 static lv_obj_t *round_btn(lv_obj_t *scr, int x, int size, const char *symbol, lv_event_cb_t cb, lv_obj_t **icon)
 {
+    bool main = size > 40; // play / pause: blue
     lv_obj_t *b = lv_btn_create(scr);
     lv_obj_set_size(b, size, size);
     lv_obj_set_pos(b, x, 252 + (48 - size) / 2);
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(size > 40 ? COL_ACCENT : 0x2c3a4a), 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    grad(b, 0x05080e, 0x7a8ca6, 0); // the bevelled hole
+    rim(b, LV_OPA_20, 0);
+    lv_obj_set_style_translate_y(b, 2, LV_STATE_PRESSED);
+    lv_obj_t *dome = lv_obj_create(b);
+    lv_obj_remove_style_all(dome);
+    int d = size - 8;
+    lv_obj_set_size(dome, d, d);
+    lv_obj_center(dome);
+    lv_obj_set_style_radius(dome, LV_RADIUS_CIRCLE, 0);
+    grad(dome, main ? 0x9ad8ff : 0x7488a6, main ? 0x1858b0 : 0x18202e, 0);
+    grad(dome, main ? 0x5aa8e8 : 0x4a5a74, main ? 0x0c3470 : 0x0c1018, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(dome, 1, 0);
+    lv_obj_set_style_border_color(dome, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_opa(dome, LV_OPA_50, 0);
+    lv_obj_clear_flag(dome, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *shine = lv_obj_create(dome); // a soft highlight on the top of the dome
+    lv_obj_remove_style_all(shine);
+    lv_obj_set_size(shine, d * 6 / 10, d * 3 / 10);
+    lv_obj_align(shine, LV_ALIGN_TOP_MID, 0, d / 12);
+    lv_obj_set_style_radius(shine, LV_RADIUS_CIRCLE, 0);
+    grad(shine, 0xffffff, main ? 0x9ad8ff : 0x7488a6, 0);
+    lv_obj_set_style_bg_opa(shine, LV_OPA_50, 0);
+    lv_obj_clear_flag(shine, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(b, dome_press, LV_EVENT_PRESSED, dome);
+    lv_obj_add_event_cb(b, dome_press, LV_EVENT_RELEASED, dome);
+    lv_obj_add_event_cb(b, dome_press, LV_EVENT_PRESS_LOST, dome);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, symbol);
     lv_obj_set_style_text_font(l, size > 40 ? &lv_font_montserrat_20 : &lv_font_montserrat_16, 0);
@@ -425,7 +492,7 @@ static lv_obj_t *round_btn(lv_obj_t *scr, int x, int size, const char *symbol, l
 static void build_player(void)
 {
     scr_play = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(scr_play, lv_color_hex(COL_BG), 0);
+    screen_bg(scr_play);
     lv_obj_clear_flag(scr_play, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *b = bar(scr_play);
     lv_obj_t *back = small_btn(b, LV_SYMBOL_LEFT " Files", to_browser);
@@ -464,16 +531,26 @@ static void build_player(void)
     lv_obj_set_pos(orb, 87, 148);
     lv_obj_set_style_radius(orb, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(orb, 2, 0);
-    lv_obj_set_style_border_color(orb, lv_color_hex(0x3a4652), 0);
+    lv_obj_set_style_border_color(orb, lv_color_hex(0x5a6a80), 0);
     lv_obj_set_style_bg_color(orb, lv_color_hex(0), 0);
+    lv_obj_set_style_pad_all(orb, 0, 0);
     lv_obj_clear_flag(orb, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *orb_shine = lv_obj_create(orb); // glass: a highlight on its upper half
+    lv_obj_remove_style_all(orb_shine);
+    lv_obj_set_size(orb_shine, 40, 20);
+    lv_obj_align(orb_shine, LV_ALIGN_TOP_MID, 0, 5);
+    lv_obj_set_style_radius(orb_shine, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(orb_shine, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_bg_opa(orb_shine, LV_OPA_20, 0);
+    lv_obj_clear_flag(orb_shine, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
     progress = lv_bar_create(scr_play);
     lv_obj_set_size(progress, 200, 5);
     lv_obj_set_pos(progress, 20, 232);
     lv_bar_set_range(progress, 0, 1000);
-    lv_obj_set_style_bg_color(progress, lv_color_hex(0x26303a), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(progress, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR);
+    grad(progress, 0x04070d, 0x1c2638, LV_PART_MAIN);
+    rim(progress, LV_OPA_20, LV_PART_MAIN);
+    grad(progress, 0x8ad8ff, 0x2a62e8, LV_PART_INDICATOR);
     time_l = lv_label_create(scr_play);
     lv_obj_set_style_text_font(time_l, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(time_l, lv_color_hex(COL_DIM), 0);
@@ -503,9 +580,12 @@ static void build_player(void)
     lv_slider_set_range(vol_slider, 0, 100);
     lv_slider_set_value(vol_slider, volume, LV_ANIM_OFF);
     lv_obj_set_ext_click_area(vol_slider, 12);
-    lv_obj_set_style_bg_color(vol_slider, lv_color_hex(0x26303a), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(vol_slider, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(vol_slider, lv_color_hex(0xffffff), LV_PART_KNOB);
+    grad(vol_slider, 0x04070d, 0x1c2638, LV_PART_MAIN);
+    rim(vol_slider, LV_OPA_20, LV_PART_MAIN);
+    grad(vol_slider, 0x8ad8ff, 0x2a62e8, LV_PART_INDICATOR);
+    grad(vol_slider, 0xffffff, 0x8a9ab0, LV_PART_KNOB); // a small domed knob
+    rim(vol_slider, LV_OPA_50, LV_PART_KNOB);
+    lv_obj_set_style_border_color(vol_slider, lv_color_hex(0x000000), LV_PART_KNOB);
     lv_obj_set_style_pad_all(vol_slider, 4, LV_PART_KNOB);
     lv_obj_add_event_cb(vol_slider, volume_changed, LV_EVENT_VALUE_CHANGED, NULL);
 }

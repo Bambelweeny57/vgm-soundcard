@@ -146,6 +146,11 @@ opaque gradients are used (no shadows or large see-through areas), so it stays q
 
 ## The case
 
+<img src="case-render.png" alt="A render of the player in its orange PLA case" width="400">
+
+*A render of the printed case in orange PLA, made from the STLs below with the player screen on the
+display. On the right side: the BOOT and RESET holes, the printed PWR button and the TF card slot.*
+
 The board, its two speakers and a LiPo fit in a 3D-printed case:
 [Waveshare ESP32S3 2.8inch Display Case](https://www.printables.com/model/1253887-waveshare-esp32s3-28inch-display-case)
 by JazzzzX on Printables, released into the public domain. It has openings for the speaker grille,

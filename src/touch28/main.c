@@ -69,11 +69,11 @@ void player_prev(void)
     player_unlock();
 }
 
-void player_next(void)
+void player_next(void) // after the last tune: back to the first
 {
     player_lock();
-    if (cur >= 0 && cur + 1 < list_n)
-        ask(cur + 1);
+    if (cur >= 0 && list_n > 0)
+        ask(cur + 1 < list_n ? cur + 1 : 0);
     player_unlock();
 }
 

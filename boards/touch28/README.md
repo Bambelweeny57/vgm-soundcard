@@ -10,7 +10,7 @@ Status: built and working. Everything below was checked on the real board.
 
 | The file browser | The player screen |
 |---|---|
-| ![The file browser at the top of the card, named VGM](screenshots/browser.png) | ![The player screen playing Space Harrier's theme](screenshots/player-screen.png) |
+| ![The file browser in the Last Resort folder](screenshots/browser-3d.png) | ![The player screen playing Last Resort's title](screenshots/player-3d.png) |
 
 These are screenshots taken from the board itself (see "Screenshots" below), at the screen's real size.
 
@@ -90,6 +90,10 @@ them a few seconds after the last change.
   one plays. After the last one, the player stops.
 - **Now** (top right) goes back to the player screen while a tune is playing.
 
+The look follows TouchDuino's "glass" style: gradient bars and buttons with thin bright rims, and
+round control buttons like pan-head screws in bevelled holes, which sink when pressed. Only
+opaque gradients are used (no shadows or large see-through areas), so it stays quick to draw.
+
 ### The player screen
 
 - **Top bar:**
@@ -110,7 +114,8 @@ them a few seconds after the last change.
   - **Previous:** goes back to the start of the tune, or to the previous tune if this one has
     played for less than 3 seconds.
   - **Play / pause.** After a stop, it plays the same tune again from the start.
-  - **Next:** goes to the next tune, or to the next song of a SAP file with several songs.
+  - **Next:** goes to the next tune, or to the next song of a SAP file with several songs. On the
+    last tune it goes back to the first.
 - **Volume slider:** along the bottom. It works on top of the volume knob on the board. Its scale
   is squared, so equal steps on the slider sound about equally loud.
 

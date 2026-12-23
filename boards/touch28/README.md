@@ -163,8 +163,9 @@ the TF card and the buttons. The files are in [`case/`](case/):
   recess and the 3.2 mm stem stands 1 mm out of the wall. The brim is 0.2 mm thinner than the recess,
   so it doesn't hold the switch down.
 - `waveshare-case-top.stl` and `waveshare-case-bottom.stl`: the two parts as published.
-- `waveshare-case.3mf`: the published parts laid out for printing (PETG, Anycubic Kobra S1, 0.4 mm
-  nozzle). That was the first print; the changed parts print with the same settings.
+
+Printed in PETG on an Anycubic Kobra S1 with a 0.4 mm nozzle. Slicer projects (`.3mf`) aren't kept in
+the repo: load the STLs into your own slicer.
 
 **Fixings:** the design comes with printed M2.5 screws. Brass stand-offs and machine screws are much
 better on an FDM printer: 4x M2.5 brass stand-offs (6 mm body + 6 mm thread) and 4x M2.5 x 6 mm

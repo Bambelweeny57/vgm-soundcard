@@ -253,7 +253,7 @@ static lv_obj_t *small_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb)
 static void to_player(lv_event_t *e) { lv_scr_load_anim(scr_play, LV_SCR_LOAD_ANIM_MOVE_LEFT, 200, 0, false); }
 static void to_browser(lv_event_t *e) { lv_scr_load_anim(scr_browse, LV_SCR_LOAD_ANIM_MOVE_RIGHT, 200, 0, false); }
 
-// The power panel: a tap on the battery (either bar) opens it over the screen, with the battery's
+// The power panel: the browser bar's power button opens it over the screen, with the battery's
 // state, Switch off and Cancel. Switching off is done by power.c, as for a held PWR button.
 static lv_obj_t *power_panel;
 
@@ -335,7 +335,6 @@ static lv_obj_t *power_btn(lv_obj_t *bar)
 
 // The battery in the top bars, drawn: an outline filled to the battery's level and its percentage,
 // a lightning bolt through it while it charges, or just a USB plug when there is no battery.
-// A tap on it opens the power panel.
 typedef struct {
     lv_obj_t *box, *body, *fill, *nub, *bolt, *pct, *usb;
 } battery_widget;
@@ -347,13 +346,7 @@ static void battery_make(battery_widget *w, lv_obj_t *bar, int x)
     lv_obj_remove_style_all(w->box);
     lv_obj_set_size(w->box, 58, 16);
     lv_obj_align(w->box, LV_ALIGN_LEFT_MID, x, 0);
-    lv_obj_clear_flag(w->box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(w->box, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(w->box, 10); // a small target: take taps round it too
-    lv_obj_set_style_radius(w->box, 4, 0);
-    lv_obj_set_style_bg_color(w->box, lv_color_hex(0xffffff), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(w->box, LV_OPA_20, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(w->box, power_panel_open, LV_EVENT_CLICKED, NULL);
+    lv_obj_clear_flag(w->box, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     w->body = lv_obj_create(w->box);
     lv_obj_remove_style_all(w->body);
     lv_obj_set_size(w->body, 24, 13);

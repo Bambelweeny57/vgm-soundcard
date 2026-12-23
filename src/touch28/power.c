@@ -6,12 +6,15 @@
 //
 // Nothing tells the ESP32 directly that USB power is there or that the battery charges (the
 // charger's STAT pin only drives the red LED), so:
-//  - USB: a PC on the USB port (its start-of-frame packets), or a battery voltage that keeps
-//    rising (a plain USB charger);
+//  - USB: a PC on the USB port (its start-of-frame packets), a battery voltage that keeps
+//    rising (a plain USB charger), or the battery pin at 4.17 V or more: only the charger holds
+//    it that high (a LiPo alone sags below that at once under the board's load). That last one
+//    also covers a PC that powers the port but isn't talking yet (a laptop starting up).
+//    It counts until the voltage has stayed below 4.14 V for 10 s, so the icon doesn't flicker.
 //  - charging: USB, and the battery below 4.15 V; above that it counts as full.
 //  - no battery: with no LiPo the charger holds the battery pin at its full voltage (4.2 V,
-//    measured), just like a full LiPo on the charger. So on USB at 4.17 V or more the screen
-//    shows only USB: it runs from USB either way.
+//    measured), just like a full LiPo on the charger. So at 4.17 V or more the screen shows
+//    only USB: it runs from USB either way.
 #include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -28,7 +31,9 @@
 #define BAT_SCALE (3.0f / 0.9945f) // the divider, and Waveshare's correction
 #define HOLD_OFF_MS 2000 // hold PWR this long to switch off
 #define FULL_MV 4150
-#define USB_ONLY_MV 4170 // on USB at or above this: no LiPo, or a full one (see above)
+#define USB_ONLY_MV 4170 // at or above this: on USB, with no LiPo or a full one (see above)
+#define USB_GONE_MV 4140 // ... until below this ...
+#define USB_GONE_SECS 10 // ... for this long
 #define NO_BATTERY_BELOW 2800 // a reading this low: nothing there at all
 #define TREND_SECS 30 // a voltage sample every 30 s ...
 #define TREND_N 5 // ... the last 2 minutes compared
@@ -86,16 +91,20 @@ static void power_off(void)
     esp_restart();
 }
 
+static volatile bool off_requested;
+void power_off_request(void) { off_requested = true; }
+
 static void power_task(void *arg)
 {
-    int trend[TREND_N], trend_n = 0, ticks = 0, held = 0, mv = 0;
+    int trend[TREND_N], trend_n = 0, ticks = 0, held = 0, mv = 0, low_secs = 0;
+    bool high = false; // the charger is holding the battery pin up (see the top)
     bool armed = false; // the button is let go of once after power-on (it may be what switched us on)
     for (;;) {
         bool down = gpio_get_level(PWR_KEY) == 0;
         if (!down)
             armed = true;
         held = armed && down ? held + 50 : 0;
-        if (held >= HOLD_OFF_MS)
+        if (held >= HOLD_OFF_MS || off_requested)
             power_off();
         if (ticks++ % 20 == 0) { // once a second
             int now = read_mv();
@@ -109,11 +118,16 @@ static void power_task(void *arg)
                 trend[trend_n++] = mv;
             }
             bool rising = trend_n == TREND_N && trend[TREND_N - 1] - trend[0] >= TREND_RISE_MV;
-            bool usb = usb_serial_jtag_is_connected() || rising;
+            if (mv >= USB_ONLY_MV) {
+                high = true;
+                low_secs = 0;
+            } else if (high && mv < USB_GONE_MV && ++low_secs >= USB_GONE_SECS)
+                high = false;
+            bool usb = usb_serial_jtag_is_connected() || rising || high;
             power.mv = mv;
             power.percent = percent(mv);
             power.usb = usb;
-            power.battery = mv >= NO_BATTERY_BELOW && !(usb && mv >= USB_ONLY_MV);
+            power.battery = mv >= NO_BATTERY_BELOW && !high;
             power.charging = power.battery && usb && mv < FULL_MV;
             if (ticks % (20 * 60) == 1)
                 printf("Battery %d mV (%d%%)%s%s\n", mv, power.percent, usb ? ", USB" : "", power.charging ? ", charging" : "");
@@ -136,8 +150,8 @@ void power_init(void)
         cali = NULL;
     power.mv = read_mv();
     power.percent = percent(power.mv);
-    power.usb = usb_serial_jtag_is_connected();
-    power.battery = power.mv >= NO_BATTERY_BELOW && !(power.usb && power.mv >= USB_ONLY_MV);
+    power.usb = usb_serial_jtag_is_connected() || power.mv >= USB_ONLY_MV;
+    power.battery = power.mv >= NO_BATTERY_BELOW && power.mv < USB_ONLY_MV;
     printf("Battery %d mV at start\n", power.mv);
     xTaskCreatePinnedToCore(power_task, "power", 3072, NULL, 2, NULL, 0);
 }

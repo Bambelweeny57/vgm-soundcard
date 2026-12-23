@@ -23,7 +23,9 @@
 #define COL_FOLDER 0xf5c542 // folder icons
 #define COL_TUNE 0x7cc8f8 // tune icons
 #define COL_CARD 0xc4a7f5 // the TF card's icon
-#define NAME_X 32 // the browser bar's folder name, after its icon
+#define POWER_W 30 // the browser bar's power button, at its right end
+#define ICON_X 8 // the browser bar's folder (or TF card) icon
+#define NAME_X 32 // and the folder's name
 
 typedef struct {
     char *name;
@@ -35,7 +37,7 @@ static entry *entries; // the folder's subfolders, then its tunes, each sorted
 static int n_entries, page;
 
 static lv_obj_t *scr_browse, *scr_play;
-static lv_obj_t *path_label, *path_icon, *list, *now_btn;
+static lv_obj_t *path_label, *path_icon, *list, *now_btn, *browse_off;
 static lv_obj_t *title_l, *game_l, *system_l, *author_l, *chips_l, *place_l;
 static lv_obj_t *orb, *level_arc, *progress, *time_l, *length_l, *play_btn, *play_icon, *filter_l, *vol_slider;
 static int volume = 75;
@@ -251,8 +253,89 @@ static lv_obj_t *small_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb)
 static void to_player(lv_event_t *e) { lv_scr_load_anim(scr_play, LV_SCR_LOAD_ANIM_MOVE_LEFT, 200, 0, false); }
 static void to_browser(lv_event_t *e) { lv_scr_load_anim(scr_browse, LV_SCR_LOAD_ANIM_MOVE_RIGHT, 200, 0, false); }
 
+// The power panel: a tap on the battery (either bar) opens it over the screen, with the battery's
+// state, Switch off and Cancel. Switching off is done by power.c, as for a held PWR button.
+static lv_obj_t *power_panel;
+
+static void power_panel_close(lv_event_t *e)
+{
+    if (power_panel) {
+        lv_obj_del(power_panel);
+        power_panel = NULL;
+    }
+}
+
+static void power_panel_off(lv_event_t *e)
+{
+    lv_label_set_text(lv_obj_get_child(lv_event_get_target(e), 0), "Switching off...");
+    power_off_request();
+}
+
+static void power_panel_open(lv_event_t *e)
+{
+    if (power_panel)
+        return;
+    power_panel = lv_obj_create(lv_layer_top()); // opaque, so nothing behind needs blending
+    lv_obj_set_size(power_panel, 240, 320);
+    lv_obj_set_pos(power_panel, 0, 0);
+    screen_bg(power_panel);
+    lv_obj_set_style_border_width(power_panel, 0, 0);
+    lv_obj_set_style_radius(power_panel, 0, 0);
+    lv_obj_set_style_pad_all(power_panel, 0, 0);
+    lv_obj_clear_flag(power_panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(power_panel);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
+    lv_label_set_text(title, LV_SYMBOL_POWER " Power");
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 28);
+
+    lv_obj_t *state = lv_label_create(power_panel);
+    lv_obj_set_style_text_font(state, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(state, lv_color_hex(0xd0dae4), 0);
+    lv_obj_set_style_text_align(state, LV_TEXT_ALIGN_CENTER, 0);
+    if (!power.battery)
+        lv_label_set_text(state, "On USB power");
+    else
+        lv_label_set_text_fmt(state, "%s %d%%\n%d.%02d V", power.charging ? "Charging," : "Battery", power.percent,
+            power.mv / 1000, power.mv % 1000 / 10);
+    lv_obj_align(state, LV_ALIGN_TOP_MID, 0, 74);
+
+    lv_obj_t *off = small_btn(power_panel, LV_SYMBOL_POWER "  Switch off", power_panel_off);
+    lv_obj_set_size(off, 180, 52);
+    grad(off, 0xd05050, 0x7a1e1e, 0);
+    grad(off, 0x7a1e1e, 0xa03434, LV_STATE_PRESSED);
+    lv_obj_set_style_radius(off, 14, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(off, 0), &lv_font_montserrat_20, 0);
+    lv_obj_align(off, LV_ALIGN_TOP_MID, 0, 140);
+
+    lv_obj_t *cancel = small_btn(power_panel, "Cancel", power_panel_close);
+    lv_obj_set_size(cancel, 180, 44);
+    lv_obj_set_style_radius(cancel, 14, 0);
+    lv_obj_align(cancel, LV_ALIGN_TOP_MID, 0, 212);
+
+    lv_obj_t *hint = lv_label_create(power_panel);
+    lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(hint, lv_color_hex(COL_DIM), 0);
+    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text(hint, power.battery ? "Or hold PWR for 2 s.\nHold PWR for 2 s to switch on."
+                                          : "On USB it stays dark\nuntil PWR is pressed.");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -16);
+}
+
+// The power button at the right end of the browser's bar: opens the power panel (it asks first)
+static lv_obj_t *power_btn(lv_obj_t *bar)
+{
+    lv_obj_t *off = small_btn(bar, LV_SYMBOL_POWER, power_panel_open);
+    lv_obj_set_width(off, POWER_W);
+    lv_obj_set_style_pad_hor(off, 0, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(off, 0), lv_color_hex(0xff8a8a), 0); // light red
+    lv_obj_align(off, LV_ALIGN_RIGHT_MID, -4, 0);
+    return off;
+}
+
 // The battery in the top bars, drawn: an outline filled to the battery's level and its percentage,
 // a lightning bolt through it while it charges, or just a USB plug when there is no battery.
+// A tap on it opens the power panel.
 typedef struct {
     lv_obj_t *box, *body, *fill, *nub, *bolt, *pct, *usb;
 } battery_widget;
@@ -264,7 +347,13 @@ static void battery_make(battery_widget *w, lv_obj_t *bar, int x)
     lv_obj_remove_style_all(w->box);
     lv_obj_set_size(w->box, 58, 16);
     lv_obj_align(w->box, LV_ALIGN_LEFT_MID, x, 0);
-    lv_obj_clear_flag(w->box, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(w->box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(w->box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(w->box, 10); // a small target: take taps round it too
+    lv_obj_set_style_radius(w->box, 4, 0);
+    lv_obj_set_style_bg_color(w->box, lv_color_hex(0xffffff), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(w->box, LV_OPA_20, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(w->box, power_panel_open, LV_EVENT_CLICKED, NULL);
     w->body = lv_obj_create(w->box);
     lv_obj_remove_style_all(w->body);
     lv_obj_set_size(w->body, 24, 13);
@@ -310,7 +399,8 @@ static void layout_browser_bar(void)
     if (!box)
         return;
     lv_obj_update_layout(now_btn);
-    int right = lv_obj_has_flag(now_btn, LV_OBJ_FLAG_HIDDEN) ? 240 - 6 : lv_obj_get_x(now_btn) - 6;
+    lv_obj_update_layout(browse_off);
+    int right = (lv_obj_has_flag(now_btn, LV_OBJ_FLAG_HIDDEN) ? lv_obj_get_x(browse_off) : lv_obj_get_x(now_btn)) - 6;
     int x = right - lv_obj_get_width(box);
     lv_obj_align(box, LV_ALIGN_LEFT_MID, x, 0);
     lv_obj_set_width(path_label, x - NAME_X - 6);
@@ -362,14 +452,15 @@ static void build_browser(void)
     lv_label_set_text(path_icon, LV_SYMBOL_DIRECTORY);
     lv_obj_set_style_text_font(path_icon, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(path_icon, lv_color_hex(COL_FOLDER), 0);
-    lv_obj_align(path_icon, LV_ALIGN_LEFT_MID, 8, 0);
+    lv_obj_align(path_icon, LV_ALIGN_LEFT_MID, ICON_X, 0);
     path_label = lv_label_create(b);
     lv_obj_set_size(path_label, 112, lv_font_get_line_height(&lv_font_montserrat_16)); // one line
     lv_label_set_long_mode(path_label, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(path_label, &lv_font_montserrat_16, 0);
     lv_obj_align(path_label, LV_ALIGN_LEFT_MID, NAME_X, 0);
-    now_btn = small_btn(b, LV_SYMBOL_AUDIO " Now", to_player);
-    lv_obj_align(now_btn, LV_ALIGN_RIGHT_MID, -4, 0);
+    browse_off = power_btn(b);
+    now_btn = small_btn(b, LV_SYMBOL_AUDIO, to_player); // just the note: room for the folder name
+    lv_obj_align(now_btn, LV_ALIGN_RIGHT_MID, -(4 + POWER_W + 4), 0);
     battery_make(&batt[0], b, 120); // placed by layout_browser_bar
     list = lv_list_create(scr_browse);
     lv_obj_set_size(list, 240, 320 - 38);

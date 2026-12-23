@@ -65,3 +65,4 @@ typedef struct {
 } power_info;
 extern volatile power_info power;
 void power_init(void);
+void power_off_request(void); // switch off as a held PWR button does (the screen's power panel)
